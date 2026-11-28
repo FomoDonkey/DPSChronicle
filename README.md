@@ -8,6 +8,8 @@ In WoW: Forever the combat log is closed to addons, and during combat the game h
 - **It explains each boss fight.** A short chronicle covers how you died, how much health the boss had left, the avoidable damage you took and whether you beat your record.
 - **It stays out of your way.** Alone, you only see a small pill instead of the meter. Fold the meter with its "-" button at any time. Nothing is posted to chat unless you click.
 
+**Download:** [CurseForge](https://www.curseforge.com/wow/addons/dps-chronicle-damage-healing-meter) (beta, WoW: Forever only).
+
 It also has a full fight history, a breakdown of your spells, a tank threat strip, three themes (Obsidian, Rock, High contrast) and a one-minute guide.
 
 ## Commands
