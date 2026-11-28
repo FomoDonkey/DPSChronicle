@@ -6,7 +6,7 @@ In WoW: Forever the combat log is closed to addons, and during combat the game h
 
 - **It tells you which data is exact.** A small chip shows LIVE, EXACT or FINAL. When a fight closes, the numbers are "inked" and sealed.
 - **It explains each boss fight.** A short chronicle covers how you died, how much health the boss had left, the avoidable damage you took and whether you beat your record.
-- **It stays out of your way.** Alone, you only see a small pill instead of the meter. Fold the meter with its "-" button at any time. Nothing is posted to chat unless you click.
+- **It stays out of your way.** Alone, you only see a small pill instead of the meter. Fold the meter with its "-" button at any time. It never sends anything to chat.
 
 **Download:** [CurseForge](https://www.curseforge.com/wow/addons/dps-chronicle-damage-healing-meter) (beta, WoW: Forever only).
 
