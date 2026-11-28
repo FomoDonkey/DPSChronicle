@@ -72,8 +72,7 @@ function BD:Build()
   f.title:SetPoint("TOPRIGHT", -40, -10)
   f.sub = W.Font(f, "small", "OVERLAY", "LEFT")
   f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3)
-  local dim = Theme:Get().dim
-  f.sub:SetTextColor(dim[1], dim[2], dim[3])
+  W.Tint(f.sub, "dim")
   f.close = W.CloseButton(f, function() BD:Close() end)
   f.close:SetPoint("TOPRIGHT", -8, -8)
   f.tabSpells = W.Button(f, L.TAB_SPELLS, function() BD:SetTab("spells") end, 96)
@@ -83,7 +82,7 @@ function BD:Build()
   f.head = W.Font(f, "small", "OVERLAY", "RIGHT")
   f.head:SetPoint("TOPRIGHT", -16, -50)
   f.head:SetText(L.BD_COLUMNS)
-  f.head:SetTextColor(dim[1], dim[2], dim[3])
+  W.Tint(f.head, "dim")
   f.list = CreateFrame("Frame", nil, f)
   f.list:SetPoint("TOPLEFT", 12, -72)
   f.list:SetPoint("BOTTOMRIGHT", -12, 12)
@@ -154,15 +153,26 @@ function BD:OpenFromRow(win, row)
   end
   self:Build()
   self.metric = win.cfg.metric
+  local overall = win.view and win.view.stype == WS.API.SessionType.Overall
   if src.live then
+    self.frame.tabAttackers:SetShown(false) -- live: your spells only (the tab stayed from a damage-taken breakdown)
     if src.me then
       self.live = true
+      self.stype = overall and WS.API.SessionType.Overall or WS.API.SessionType.Current
       self.record, self.key = nil, nil
       self.frame.title:SetText(L.BD_MY_SPELLS_LIVE)
-      self.frame.sub:SetText(L.BD_LIVE_NOTE)
+      self.frame.sub:SetText(overall and L.SESSION_OVERALL or L.BD_LIVE_NOTE)
       self:SetTab("spells")
       self.frame:Show()
       WS:Fire("REFRESH")
+    elseif overall then
+      -- Overall never becomes a stored fight: queuing it waited forever (review). Say what is possible instead.
+      self.live, self.record = false, nil
+      self.frame.title:SetText((WS.Format.FirstName(src.name) or L.NAME_HIDDEN) .. " - " .. L.SESSION_OVERALL)
+      self.frame.sub:SetText("")
+      WS.Live:PaintSpellRows(BD.rows, {}, L.BD_OVERALL_OTHERS)
+      self:FitRows(0)
+      self.frame:Show()
     else
       -- someone else's row in combat: open when the fight settles (20 s max, cancelled by a new combat)
       self.queued = { win = win, index = row.index, expires = WS.Now() + 20 }
@@ -174,7 +184,8 @@ function BD:OpenFromRow(win, row)
   self.live = false
   self.record, self.key, self.isMe, self.name = src.record, src.key, src.me, src.name
   local m = WS.Meter.METRICS[self.metric]
-  self.frame.title:SetText((src.me and L.BD_YOU or WS.Format.FirstName(src.name) or L.NAME_HIDDEN) .. " - " .. (L[m.label] or ""))
+  local shown = src.name and (WS.settings.firstNames and WS.Format.FirstName(src.name) or src.name)
+  self.frame.title:SetText((src.me and L.BD_YOU or shown or L.NAME_HIDDEN) .. " - " .. (L[m.label] or ""))
   local rec = src.record
   self.frame.sub:SetText((rec.encName or L.FIGHT_UNNAMED) .. " - " .. WS.Format.Duration(rec.dur or 0))
   self.frame.tabAttackers:SetShown(takenMetric(self.metric))
@@ -218,7 +229,9 @@ function BD:SetTab(tab)
     table.sort(list, function(a, b) return a.total > b.total end)
     spells = list
   end
-  local empty = (not self.isMe and next(spells) == nil) and L.BD_NONE_OTHER or nil
+  -- a whole run keeps no list for other players (History:Combine): trash keeps only your spells
+  local empty = (not self.isMe and next(spells) == nil)
+    and (rec.othersPartial and L.BD_NONE_OTHER_RUN or L.BD_NONE_OTHER) or nil
   WS:Trace("breakdown %s %s tab=%s rows=%d fight=%s", self.isMe and "me" or "other", tostring(self.metric), tostring(tab),
     #spells, tostring(rec.encName))
   WS.Live:PaintSpellRows(BD.rows, spells, empty)

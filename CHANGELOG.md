@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.3.0 (2026-11-28) — whole dungeon runs, and a full review before release
+**New: "This dungeon" / "This raid".** The session menu now adds up the whole run: bosses and trash. "Bosses only" adds up the bosses of the run. Both show your spell breakdown and the damage to enemies.
+- A run survives a /reload and a run back from the graveyard. A new run starts by itself in another instance or difficulty, after 30 minutes outside, or when you pull again a boss you already killed (the instance was reset).
+- Before, "Bosses only" lived in memory only, and a /reload inside forgot the bosses already killed. Two runs of the same dungeon were added together, and its breakdown and enemy list were empty.
+
+**Fixed: the addon never knew which dungeon you were in.** The layer that talks to the game passed on only five values, and the instance ID is the eighth. No fight knew its dungeon, so "Bosses only" never started again in another dungeon, and the chronicle could not show the dungeon's art.
+
+**Fixed: fights captured twice, and one way to lose a fight.**
+- After a /reload, a zone change or a cleared history, the game's kept sessions were captured again as new fights. They were labeled by where you stood at that moment, so quest mobs you did not keep came back as dungeon trash.
+- The addon now remembers, with your character, which sessions it already dealt with.
+- If you pulled again while the previous fight was still unreadable, that fight could be lost. Not any more.
+
+**Fixed in what the chronicle says:**
+- "Attempt N" counts the wipes since the last kill in this run, and survives a /reload. It used to count kills too and never start again.
+- A healer's kill no longer says "First victory here" every time.
+- "More than anyone" is said only when nobody did as many of that one thing (interrupts or dispels).
+- A fight split into two game sessions lists each enemy once.
+
+**Fixed in the meter:**
+- **"Only me"** shows your real share and the group's total; it read 100%.
+- **Deaths** no longer keep the previous metric's numbers.
+- **Stale or blank texts** after switching views are gone.
+- **The record "ghost"** no longer shows in Overall or freezes after changing metric.
+- **Enemies keep their full names in live views.**
+- **Overall:** another player's row explains what can be opened, instead of queuing a breakdown that never came.
+- **Your own breakdown in Overall** shows Overall, not the current fight.
+- **The live tooltip** no longer cuts its text or opens off-screen.
+- **The footer** no longer cuts "+ current fight".
+- **Elite stars** no longer cover the end of names.
+- **One lock for every window.**
+- **/dps, /dps show and a click in the history** now show a folded meter.
+- **"In combat" visibility** hides the meter as soon as the fight is sealed.
+- **Text size and theme apply at once to every panel**, not only to the meter's rows.
+- **"Damage to enemies"** switches to the short title instead of being cut.
+
+**Fixed in the panels:**
+- **The guide's demo** never becomes "your last chronicle".
+- **Nothing opens in combat**, and the demo stops when combat starts.
+- **Chronicle tips** use two lines and show in full when clicked, and the card grows to hold them.
+- **Escape on the chronicle** leaves its seal.
+- **A chronicle that arrives in combat** is never lost.
+- **"/dps chronicle" after a /reload** opens your last boss or notable fight, not the latest trash.
+- **Clearing the history** forgets the chronicle.
+- **"Tips in the chronicle" now works.** "Rank medals" was never drawn, so the option is gone.
+- **"/dps help"** lists the commands.
+- **The welcome card** starts again at the roles, closes with Escape, and "I lead groups" adds the second window at once.
+- **The confirm dialog** grows to hold its text.
+- **History and Welcome** open above the game's settings panel.
+
+**Tests:** 1172 checks, run in an offline copy of the game's API. Every fix was undone on purpose, one at a time, to check that a test catches it. Three independent reviewers read the whole addon first.
+
 ## 0.2.9 (2026-11-28) — "Damage to enemies" and notes that are no longer cut
 - **Clicking an enemy in "Damage to enemies" no longer opens an empty breakdown.** Only each enemy's total damage is kept, so there are no spells to show. The panel opened anyway and spoke of "this player". The enemy's tooltip now says why there is no breakdown, and no longer offers a click.
 - **Enemies keep their full name** with "First names only" on: "Cazador Roca Negra", not "Cazador". The option is for players.

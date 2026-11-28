@@ -139,6 +139,7 @@ function Demo:Stop()
     return
   end
   Demo.active, Demo.static = false, false
+  Demo.run = (Demo.run or 0) + 1 -- its timers see a newer run and do nothing (the ritual and card played mid-pull)
   WS.Meter.forceShown = false
   WS.Meter:UpdateVisibility()
   WS:Fire("REFRESH")

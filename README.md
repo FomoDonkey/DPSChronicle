@@ -10,7 +10,7 @@ In WoW: Forever the combat log is closed to addons, and during combat the game h
 
 **Download:** [CurseForge](https://www.curseforge.com/wow/addons/dps-chronicle-damage-healing-meter) (beta, WoW: Forever only).
 
-It also has a full fight history, a breakdown of your spells, a tank threat strip, three themes (Obsidian, Rock, High contrast) and a one-minute guide.
+In dungeons and raids it adds up the whole run (bosses and trash) or just its bosses. It also has a full fight history, a breakdown of your spells, a tank threat strip, three themes (Obsidian, Rock, High contrast) and a one-minute guide.
 
 ## Commands
 `/dps` shows or hides the meter. `/dpsc` and `/dpschronicle` do the same, in case another addon also uses `/dps`. Other commands:

@@ -5,15 +5,20 @@ local _, WS = ...
 local API = {}
 WS.API = API
 
+-- Every value the game returns: it used to keep only the first five, and GetInstanceInfo's instance ID (the eighth)
+-- was always nil, so no fight knew its dungeon and "Bosses only" never started again in another one (0.3.0).
+local function pass(ok, ...)
+  if ok then
+    return ...
+  end
+  return nil
+end
+
 local function call(fn, ...)
   if type(fn) ~= "function" then
     return nil
   end
-  local ok, a, b, c, d, e = pcall(fn, ...)
-  if ok then
-    return a, b, c, d, e
-  end
-  return nil
+  return pass(pcall(fn, ...))
 end
 API.Call = call
 

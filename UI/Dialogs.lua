@@ -15,8 +15,8 @@ function WS.Confirm(text, onYes)
     f.text = W.Font(f, "body", "OVERLAY", "CENTER")
     f.text:SetPoint("TOPLEFT", 14, -14)
     f.text:SetPoint("TOPRIGHT", -14, -14)
-    f.text:SetWordWrap(true)
-    if f.text.SetMaxLines then f.text:SetMaxLines(5) end
+    f.text:SetWidth(312)
+    W.Wrap(f.text, 12)
     f.yes = W.Button(f, L.YES, function()
       f:Hide()
       if f.onYes then WS.SafeCall("confirm", f.onYes) end
@@ -31,6 +31,8 @@ function WS.Confirm(text, onYes)
   end
   confirm.text:SetText(text)
   confirm.onYes = onYes
+  local textH = tonumber(confirm.text:GetStringHeight()) or 40
+  confirm:SetHeight(math.max(120, math.ceil(14 + textH + 14 + 18 + 12)))
   confirm:Show()
 end
 

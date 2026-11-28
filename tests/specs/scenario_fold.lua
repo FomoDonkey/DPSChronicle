@@ -30,7 +30,9 @@ end)
 
 test("a folded chronicle leaves a seal in the header and on the pill; the seal reopens it", function()
   local win = WS.Meter.windows[1]
-  WS.FightCard:Show(WS.Demo:Record())
+  local rec = WS.Demo:Record()
+  rec.demo = nil -- a real chronicle (the demo's never leaves a seal: it is not your last chronicle)
+  WS.FightCard:Show(rec)
   ok(not win.head.chron:IsShown(), "no seal while the card is open")
   WS.FightCard:Fold()
   ok(win.head.chron:IsShown(), "seal in the header")

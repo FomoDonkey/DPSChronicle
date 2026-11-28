@@ -8,6 +8,7 @@ WS.Store = Store
 Store.SCHEMA = 1
 Store.MAX_TRASH = 300
 Store.MAX_NOTABLE = 150
+Store.MAX_WORLD = 150 -- open-world fights kept on purpose (elites, rares, dummies; or all, if you chose so)
 Store.MAX_RUNS = 100
 Store.KEEP_SPELLS = 30 -- the last 30 trash/world fights keep your spells for the breakdown
 
@@ -25,7 +26,6 @@ local DEFAULTS = {
     insights = true,
     firstNames = true,
     soloMode = false,       -- "Solo yo"
-    medals = false,
     sounds = true,
     reduceMotion = false,
     threatRow = "auto",     -- "auto" (tanks) | "on" | "off"
@@ -100,7 +100,7 @@ local CHOICES = {
 }
 local METRICS = { DamageDone = true, Dps = true, HealingDone = true, Hps = true, Absorbs = true, Interrupts = true,
   Dispels = true, DamageTaken = true, AvoidableDamageTaken = true, Deaths = true, EnemyDamageTaken = true }
-local SESSIONS = { current = true, overall = true, bosses = true }
+local SESSIONS = { current = true, overall = true, bosses = true, run = true }
 
 function Store.Validate(db)
   local s = db.settings
@@ -151,8 +151,41 @@ function Store.Validate(db)
       keep(f, "grp", "string")
       keep(f, "lvl", "number")
       keep(f, "hpmax", "number")
+      keep(f, "inst", "number")
       for _, field in ipairs({ "sids", "sp", "en", "tips", "bossHP", "complete", "subtitle", "casts", "myRecap" }) do
         keep(f, field, "table")
+      end
+      -- spell lists and enemies, one level down: a damaged sp.me made the pruning throw at every login, and the
+      -- history fell back to memory only (review, 2026-11-28)
+      local function spellLists(byType)
+        for t, list in pairs(byType) do
+          if type(list) ~= "table" then
+            byType[t] = nil
+          else
+            for j = #list, 1, -1 do
+              if type(list[j]) ~= "table" or type(list[j].total) ~= "number" then
+                table.remove(list, j)
+              end
+            end
+          end
+        end
+      end
+      if f.sp then
+        keep(f.sp, "me", "table")
+        keep(f.sp, "top", "table")
+        spellLists(f.sp.me or {})
+        for k, byType in pairs(f.sp.top or {}) do
+          if type(byType) ~= "table" then
+            f.sp.top[k] = nil
+          else
+            spellLists(byType)
+          end
+        end
+      end
+      for j = #(f.en or {}), 1, -1 do
+        if type(f.en[j]) ~= "table" or type(f.en[j].tot) ~= "number" then
+          table.remove(f.en, j)
+        end
       end
       -- every source row: a table with a table of numeric totals (a bad row broke every repaint, audit)
       for k, row in pairs(f.src) do
@@ -246,6 +279,12 @@ function Store.ValidateChar(char)
   if type(char.epoch) ~= "number" or char.epoch ~= char.epoch then
     char.epoch = 1
   end
+  local v = char.visit
+  if v ~= nil and (type(v) ~= "table" or type(v.inst) ~= "number" or type(v.since) ~= "number"
+    or type(v.entered) ~= "number" or (v.killed ~= nil and type(v.killed) ~= "table")
+    or (v.left ~= nil and type(v.left) ~= "number") or (v.wipes ~= nil and type(v.wipes) ~= "table")) then
+    char.visit = nil -- the current dungeon run (History); a damaged one just starts a new run
+  end
   if char.seen ~= nil and (type(char.seen) ~= "table" or type(char.seen.ids) ~= "table") then
     char.seen = nil -- rebuilt on the next event
   end
@@ -257,21 +296,31 @@ function Store.ValidateChar(char)
   end
 end
 
--- Tiered retention (§9.3): trash keeps the last 300, notable/boss fights the last 150; records are never pruned.
+-- Tiered retention (§9.3): trash and PvP keep the last 300, open-world fights the last 150, bosses the last 150;
+-- records are never pruned.
 -- Only out of combat.
 function Store:Prune()
   local db = WS.db
   if not db then
     return
   end
-  local trash, notable = 0, 0
+  local trash, world, notable = 0, 0, 0
+  local run = WS.char and WS.char.visit -- the current dungeon run (History), also right after login
   for i = #db.fights, 1, -1 do
     local f = db.fights[i]
-    if f.kind == "trash" or f.kind == "world" or f.kind == "pvp" then -- PvP never takes boss slots (audit)
+    if f.kind == "world" then
+      -- open-world fights kept on purpose (elites, rares, dummies: notable): their own pool, spells kept. They shared
+      -- the trash pool and lost their breakdown after one dungeon run (review, 2026-11-28)
+      world = world + 1
+      if world > Store.MAX_WORLD then
+        table.remove(db.fights, i)
+      end
+    elseif f.kind == "trash" or f.kind == "pvp" then -- PvP never takes boss slots (audit)
       trash = trash + 1
       if trash > Store.MAX_TRASH then
         table.remove(db.fights, i)
-      elseif trash > Store.KEEP_SPELLS and f.sp and f.sp.me and next(f.sp.me) then
+      elseif trash > Store.KEEP_SPELLS and f.sp and f.sp.me and next(f.sp.me)
+        and not (run and f.inst == run.inst and (f.t or 0) >= (run.since or 0)) then -- "This dungeon" adds up your spells of the whole run
         f.sp.me = {} -- older trash keeps totals only (§9.3)
       end
     else

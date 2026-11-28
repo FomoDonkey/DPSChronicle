@@ -29,7 +29,7 @@ function Welcome:ApplyRole(role)
   local w = s.windows[1]
   w.metric = preset[1].metric
   if s.leader and #s.windows < 2 then
-    s.windows[2] = { metric = "Interrupts", session = "current", rows = 5, width = 240 }
+    WS.Meter:AddWindow("Interrupts") -- at once: writing the setting alone showed it only after a /reload (review)
   end
   WS:Fire("SETTING_CHANGED", "role", role)
 end
@@ -75,6 +75,9 @@ local function build()
   f.skip = W.Button(f, L.WELCOME_LATER, function() Welcome:Finish() end, 90)
   f.skip:SetPoint("BOTTOM", 0, 12)
   W.MakeMovable(f, "welcome", f, f.leader, f.skip, unpack(f.roles)) -- (FontStrings cannot be drag handles)
+  if UISpecialFrames then
+    table.insert(UISpecialFrames, "DPSChronicleWelcome") -- Escape closes it, like the other panels
+  end
   return f
 end
 
@@ -129,8 +132,18 @@ function Welcome:Finish(demo)
 end
 
 function Welcome:Show()
-  self.frame = self.frame or build()
-  self.frame:Show()
+  local f = self.frame or build()
+  self.frame = f
+  -- always from the first step: reopened after step 2 it had no role buttons left (review, 2026-11-28)
+  for _, b in ipairs(f.roles) do b:Show() end
+  f.leader:Show()
+  f.leader.label:SetText((WS.settings.leader and "[x] " or "[ ] ") .. L.WELCOME_LEADER)
+  if f.yesBtn then f.yesBtn:Hide() end
+  if f.noBtn then f.noBtn:Hide() end
+  f.q:SetWidth(0)
+  f.q:SetText(L.WELCOME_ROLE_Q)
+  W.AboveSettings(f, "DIALOG")
+  f:Show()
 end
 
 function Welcome:OnEnable()

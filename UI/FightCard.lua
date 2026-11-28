@@ -8,6 +8,21 @@ local W, Theme, Format, Snapshot, Insights = WS.Widgets, WS.Theme, WS.Format, WS
 local L = WS.L
 local WIDTH, HEIGHT, BANNER = 320, 260, 58
 local AUTO_FOLD = 15
+local TIP_W = WIDTH - 24 - 18 - 12 -- card margins, the icon, the chevron
+
+-- Full width of a plain label (GetStringWidth is bounded by the label's current width).
+local function fullWidth(fs)
+  if fs.GetUnboundedStringWidth then
+    return tonumber(fs:GetUnboundedStringWidth()) or 0
+  end
+  fs:SetWidth(0)
+  return tonumber(fs:GetStringWidth()) or 0
+end
+
+local function height(fs, fallback)
+  local h = fs.GetStringHeight and tonumber(fs:GetStringHeight())
+  return (h and h > 0) and h or fallback
+end
 
 local function build()
   local f = W.Panel(UIParent, "DPSChronicleChronicle", true, "card")
@@ -30,7 +45,7 @@ local function build()
   f.boss:SetPoint("TOPLEFT", f.banner, "BOTTOMLEFT", 12, -6)
   f.meta = W.Font(f, "small", "OVERLAY", "LEFT")
   f.meta:SetPoint("LEFT", f.boss, "RIGHT", 6, 0)
-  f.meta:SetTextColor(Theme:Get().dim[1], Theme:Get().dim[2], Theme:Get().dim[3])
+  W.Tint(f.meta, "dim")
   f.close = W.CloseButton(f, function() Card:Fold() end)
   f.close:SetPoint("TOPRIGHT", -6, -BANNER - 4)
   -- headline
@@ -82,8 +97,10 @@ local function build()
     t.icon = W.Icon(t, "avoid", 13)
     t.icon:SetPoint("LEFT")
     t.text = W.Font(t, "name", "OVERLAY", "LEFT")
-    t.text:SetPoint("LEFT", t.icon, "RIGHT", 5, 0)
-    t.text:SetPoint("RIGHT", t, "RIGHT", -14, 0)
+    t.text:SetPoint("TOPLEFT", t, "TOPLEFT", 18, 0)
+    t.text:SetWidth(TIP_W) -- wrapped in Fill: one line cut the tips ("...más que n...", seen in the client)
+    t.icon:ClearAllPoints()
+    t.icon:SetPoint("TOPLEFT", 0, -1)
     t.more = W.Icon(t, "chevron", 10)
     t.more:SetPoint("RIGHT")
     t:SetScript("OnEnter", function(self)
@@ -99,12 +116,14 @@ local function build()
         return
       end
       self.expanded = not self.expanded
+      W.Wrap(self.text, self.expanded and 8 or 2)
       self.text:SetText(self.expanded and self.long or self.short)
+      Card:Layout()
     end)
     f.tips[i] = t
   end
   f.praise = W.Font(f, "small", "OVERLAY", "LEFT")
-  f.praise:SetTextColor(Theme:Get().dim[1], Theme:Get().dim[2], Theme:Get().dim[3])
+  W.Tint(f.praise, "dim")
   f.btnBreakdown = W.Button(f, L.CARD_BREAKDOWN, function() Card:OpenBreakdown() end, 84)
   f.btnBreakdown:SetPoint("BOTTOMLEFT", 12, 10)
   f.btnCopy = W.Button(f, L.CARD_COPY, function() Card:Copy() end, 70)
@@ -126,6 +145,15 @@ local function build()
   end
   W.MakeMovable(f, "chronicle", unpack(handles))
   f:Hide()
+  -- however it closes (X, auto-fold, combat, Escape), a real chronicle leaves its seal to reopen it: Escape hid the
+  -- card directly and left none (review, 2026-11-28)
+  f:SetScript("OnHide", function()
+    if GameTooltip then GameTooltip:Hide() end
+    local rec = Card.shown
+    if rec and not rec.demo then
+      WS:Fire("CHRONICLE_FOLDED", rec)
+    end
+  end)
   if UISpecialFrames then
     table.insert(UISpecialFrames, "DPSChronicleChronicle")
   end
@@ -154,6 +182,10 @@ function Card:Fill(rec)
     result = string.format(L.CARD_ATTEMPT, rec.att)
   end
   f.meta:SetText(result .. (result ~= "" and " - " or "") .. Format.Duration(rec.dur or 0))
+  -- a long boss or elite name ran under the X and past the card's edge (review): the name gives way, cut with "..."
+  local metaW = math.ceil(fullWidth(f.meta)) + 2
+  f.meta:SetWidth(metaW)
+  f.boss:SetWidth(math.max(60, math.min(math.ceil(fullWidth(f.boss)) + 2, WIDTH - 24 - 22 - 6 - metaW)))
   local value, unit = Insights.Headline(rec, rec.role)
   f.hero:SetText(value and Format.Abbrev(value) or "-")
   f.heroUnit:SetText(unit == "HPS" and L.UNIT_HPS or L.UNIT_DPS)
@@ -200,7 +232,7 @@ function Card:Fill(rec)
   if #spells == 0 then
     anchor = f.spellsHead
   end
-  local tips = rec.tips or {}
+  local tips = WS.settings.insights == false and {} or (rec.tips or {}) -- "Tips in the chronicle" did nothing (review)
   f.tipsHead:ClearAllPoints()
   f.tipsHead:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
   f.tipsHead:SetText(#tips > 0 and L.CARD_TO_IMPROVE or "")
@@ -213,6 +245,7 @@ function Card:Fill(rec)
       tw:SetPoint("RIGHT", f, "RIGHT", -12, 0)
       WS.Theme:SetIcon(tw.icon, tip.icon or "dot")
       tw.short, tw.long, tw.expanded = tip.short, tip.long or tip.short, false
+      W.Wrap(tw.text, 2)
       tw.text:SetText(tip.short)
       tw.more:SetShown(tip.long ~= tip.short)
       tw:Show()
@@ -225,14 +258,58 @@ function Card:Fill(rec)
   f.praise:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -8)
   f.praise:SetText(Insights.GroupPraise(rec, Format.FirstName) or "")
   f.seal:SetShown(true)
+  f.nSpells = math.min(3, #spells)
+  self:Layout()
 end
 
-function Card:Show(rec)
+-- The card fits its content: wrapped tips, a bigger text size and the praise line used to run over the buttons or
+-- below the card (review, 2026-11-28).
+function Card:Layout()
+  local f = self.frame
+  if not f then
+    return
+  end
+  local h = BANNER + 6 + height(f.boss, 14) + 8 + height(f.hero, 28) + 4
+  if (f.subtitle:GetText() or "") ~= "" then
+    h = h + height(f.subtitle, 12)
+  end
+  h = h + 8 + height(f.spellsHead, 14) + 4 + (f.nSpells or 0) * 17
+  if (f.tipsHead:GetText() or "") ~= "" then
+    h = h + 10 + height(f.tipsHead, 14)
+  end
+  for _, tw in ipairs(f.tips) do
+    if tw:IsShown() then
+      local th = math.max(16, height(tw.text, 14))
+      tw:SetHeight(th)
+      h = h + 4 + th
+    end
+  end
+  if (f.praise:GetText() or "") ~= "" then
+    h = h + 8 + height(f.praise, 12)
+  end
+  h = h + 8 + 18 + 10 -- the buttons
+  f:SetHeight(math.max(HEIGHT + BANNER, math.ceil(h)))
+end
+
+-- opts.stay: no auto-fold (the guide points at it).
+function Card:Show(rec, opts)
   if not rec then
     return
   end
+  if WS:InCombat() then
+    if not rec.demo then
+      self.pending = rec -- never over a fight (the demo's card opened mid-pull: review)
+    end
+    return
+  end
   self.frame = self.frame or build()
-  self.rec = rec
+  if self.frame:IsShown() and self.shown ~= rec then
+    self.frame:Hide() -- the one shown before leaves its seal
+  end
+  self.shown = rec
+  if not rec.demo then
+    self.rec = rec -- the demo (guide, /dps demo) is never "your last chronicle" (review)
+  end
   self:Fill(rec)
   local f = self.frame
   f:ClearAllPoints()
@@ -260,24 +337,40 @@ function Card:Show(rec)
   if self.foldTimer then
     self.foldTimer:Cancel()
   end
-  self.foldTimer = C_Timer and C_Timer.NewTimer and C_Timer.NewTimer(AUTO_FOLD, function() Card:Fold() end) or nil
-  WS:Fire("CHRONICLE_SHOWN", rec)
-end
-
--- Folding never loses the chronicle: the pill keeps it (§5.6).
-function Card:Fold()
-  if self.frame and self.frame:IsShown() then
-    self.frame:Hide()
-    WS:Fire("CHRONICLE_FOLDED", self.rec)
+  self.foldTimer = nil
+  if not (opts and opts.stay) and C_Timer and C_Timer.NewTimer then
+    self.foldTimer = C_Timer.NewTimer(AUTO_FOLD, function() Card:Fold() end)
+  end
+  if not rec.demo then
+    WS:Fire("CHRONICLE_SHOWN", rec)
   end
 end
 
+-- Folding never loses the chronicle: the pill keeps it (§5.6). The seal comes from OnHide.
+function Card:Fold()
+  if self.frame and self.frame:IsShown() then
+    self.frame:Hide()
+  end
+end
+
+-- After the history is cleared: no chronicle of a fight that no longer exists.
+function Card:Forget()
+  self.rec, self.pending = nil, nil
+  if self.shown and not self.shown.demo then
+    self.shown = nil
+    if self.frame then self.frame:Hide() end
+  end
+  WS:Fire("CHRONICLE_CLEARED")
+end
+
+-- Your last chronicle: the one shown this session, else (after a /reload) the newest stored fight that had one.
+-- Every stored fight has a tips table, so the old fallback opened the latest trash or PvP fight (review).
 function Card:ShowLast()
   local rec = self.rec
   if not rec then
     local fights = WS.db.fights
     for i = #fights, 1, -1 do
-      if fights[i].tips then
+      if WS.History:Notable(fights[i]) then
         rec = fights[i]
         break
       end
@@ -289,7 +382,7 @@ function Card:ShowLast()
 end
 
 function Card:OpenBreakdown()
-  local rec = self.rec
+  local rec = self.shown
   if not rec or not WS.Breakdown then
     return
   end
@@ -302,7 +395,7 @@ end
 
 -- Plain-text summary (ASCII) for Discord.
 function Card:Copy()
-  local rec = self.rec
+  local rec = self.shown
   if not rec or not WS.CopyBox then
     return
   end
@@ -312,7 +405,7 @@ function Card:Copy()
   if value then
     lines[#lines + 1] = Format.Abbrev(value) .. " " .. (unit == "HPS" and L.UNIT_HPS or L.UNIT_DPS)
   end
-  for _, tip in ipairs(rec.tips or {}) do
+  for _, tip in ipairs(WS.settings.insights == false and {} or (rec.tips or {})) do
     lines[#lines + 1] = "- " .. (tip.long or tip.short or "")
   end
   WS.CopyBox:Open(table.concat(lines, "\n"))
@@ -334,10 +427,11 @@ function Card:OnEnable()
   end)
   WS:On("COMBAT_ENDED", Card, function()
     local rec = Card.pending
-    Card.pending = nil
     if rec then
       WS.After(1, function()
-        if not WS:InCombat() then
+        -- kept until it is really shown: a new pull within that second used to throw it away (review)
+        if not WS:InCombat() and Card.pending == rec then
+          Card.pending = nil
           Card:Show(rec)
         end
       end, "Card.pending")

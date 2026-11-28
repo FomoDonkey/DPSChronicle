@@ -19,7 +19,7 @@ local OPTIONS = {
   { section = "SECTION_LOOK" },
   { key = "textScale", min = 0.8, max = 1.5, step = 0.05 },
   { key = "barHeight", min = 14, max = 32, step = 1 },
-  { key = "reduceMotion" }, { key = "medals" }, { key = "sounds" },
+  { key = "reduceMotion" }, { key = "sounds" },
   { section = "SECTION_MORE" },
   { key = "saveWorld", choices = { "notable", "none", "all" } },
   { key = "threatRow", choices = { "auto", "on", "off" } },

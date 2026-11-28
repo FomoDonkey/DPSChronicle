@@ -83,12 +83,14 @@ function Pill:OnEnable()
       Pill.frame.chronBtn:Show()
     end
   end)
-  WS:On("CHRONICLE_SHOWN", Pill, function()
+  local function noSeal()
     if Pill.frame then
       Pill.frame.chronicle:Hide()
       Pill.frame.chronBtn:Hide()
     end
-  end)
+  end
+  WS:On("CHRONICLE_SHOWN", Pill, noSeal)
+  WS:On("CHRONICLE_CLEARED", Pill, noSeal)
   WS:On("DEATH_BADGE", Pill, function()
     if Pill.frame then Pill.frame.death:Show() end
   end)

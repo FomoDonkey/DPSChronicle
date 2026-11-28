@@ -300,12 +300,16 @@ function Capture:LastRead(k)
     end
   end
   job.provisionalAt = Now()
-  job.waiting = true -- not final until the session closes; a later event discards it
+  -- not final until the session closes; a later event discards it. A session that is ALREADY closed gets no second
+  -- close to wake it up: waiting there left the job asleep forever and lost the fight (review, 2026-11-28)
+  job.waiting = s.status == "open" or nil
   finishPriority(job)
 end
 
 -- Sealing fights --------------------------------------------------------------------------------------------------------
-local attempts = {} -- [encounterID .. ":" .. diff] = count this session (for "Intento 3")
+-- Wipes on a boss since its last kill, for "Attempt 3": in the dungeon run (saved with it, so a /reload keeps it)
+-- or, outside a run, in memory. It used to count kills too and never start again (review, 2026-11-28).
+local attempts = {}
 
 -- countAttempt: only when a fight is SEALED the first time. (0.1.5 counted on every rebuild too: the second wipe on
 -- a boss showed "Attempt 8" in the audit probe.)
@@ -322,8 +326,14 @@ local function fightMeta(f, countAttempt)
   local attempt
   if countAttempt and f.kind == "boss" and enc.id then
     local ak = tostring(enc.id) .. ":" .. tostring(enc.diff)
-    attempts[ak] = (attempts[ak] or 0) + 1
-    attempt = attempts[ak]
+    local store = attempts
+    local v = WS.History and WS.History.visit
+    if v and f.inst ~= nil and v.inst == f.inst then
+      v.wipes = v.wipes or {}
+      store = v.wipes
+    end
+    attempt = (store[ak] or 0) + 1
+    store[ak] = f.success and 0 or attempt -- a kill starts the count again
   end
   return {
     id = tostring(time and time() or 0) .. ":" .. (first and first.epoch or 0) .. ":" .. (first and first.id or 0),
@@ -351,6 +361,9 @@ function Capture:TrySeal(f)
       end
       parts[#parts + 1] = job.part
     end
+  end
+  for _, k in ipairs(f.sids) do
+    State:MarkDone(k) -- stored or not, this session is dealt with: a /reload must not capture it again
   end
   if #parts == 0 or notSaved then
     f.sealed, f.notSaved = true, true
@@ -513,7 +526,8 @@ function Capture:Reconcile()
   for _, info in ipairs(API.AvailableSessions()) do
     local id = read(info.sessionID)
     local dur = read(info.durationSeconds)
-    if type(id) == "number" and type(dur) == "number" and not (State.ignored and State.ignored[id]) then
+    if type(id) == "number" and type(dur) == "number" and not (State.ignored and State.ignored[id])
+      and not State:IsDone(id) then
       local k = State.Key(epoch, id)
       if not stored[k] and not State.sessions[k] then
         WS:Trace("reconcile: capturing game session %s (%s)", k, tostring(read(info.name)))

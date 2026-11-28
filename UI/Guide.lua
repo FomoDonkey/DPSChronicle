@@ -118,8 +118,7 @@ local function build()
     c.note:SetPoint("RIGHT", c, "RIGHT", 0, 0)
     W.Wrap(c.note, 3)
     c.note:SetText(L[e[3]])
-    local dim = Theme:Get().dim
-    c.note:SetTextColor(dim[1], dim[2], dim[3])
+    W.Tint(c.note, "dim")
     f.chips[i] = c
   end
   f.dots = W.Font(f, "small", "OVERLAY", "CENTER")
@@ -168,7 +167,7 @@ function Guide:Go(index)
   f.demo:SetShown(index == n)
   -- things to point at: the chronicle card on its page, the pill on its page
   if p.spot == "card" then
-    WS.FightCard:Show(WS.Demo:Record())
+    WS.FightCard:Show(WS.Demo:Record(), { stay = true }) -- it folded after 15 s under a pulsing spotlight (review)
   elseif WS.FightCard.frame and WS.FightCard.frame:IsShown() and self.cardShown then
     WS.FightCard:Fold()
   end
@@ -237,7 +236,7 @@ function Guide:Cleanup()
 end
 
 function Guide:OnEnable()
-  WS:RegisterCommand("guide", function() Guide:Open() end, L.CMD_GUIDE, { "guia", "ayuda", "help" })
+  WS:RegisterCommand("guide", function() Guide:Open() end, L.CMD_GUIDE, { "guia" })
   -- once for everyone: new users after the welcome; existing users (welcome already done) on their next login
   if WS.settings.onboarded and not WS.settings.guideSeen then
     WS.After(4, function()

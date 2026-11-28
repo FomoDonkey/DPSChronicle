@@ -11,8 +11,14 @@ end
 W.SetColor = setColor
 
 -- FontString with the right font for its kind. kind: "name" | "value" | "head" | "chip" | "hero" | "body" | "small"
+-- Every label made here is remembered (weakly) with its kind and colour role, so a new text size or theme applies at
+-- once to all of them: before 0.3.0 only the meter's rows changed until a /reload (review, 2026-11-28).
+W.fonts = setmetatable({}, { __mode = "k" })
+W.tints = setmetatable({}, { __mode = "k" })
+
 function W.Font(parent, kind, layer, justify)
   local fs = parent:CreateFontString(nil, layer or "OVERLAY")
+  W.fonts[fs] = kind or "body"
   W.StyleFont(fs, kind)
   fs:SetJustifyH(justify or "LEFT")
   fs:SetWordWrap(false)
@@ -50,8 +56,28 @@ function W.StyleFont(fs, kind)
   fs:SetShadowOffset(1, -1)
   fs:SetShadowColor(0, 0, 0, 0.8)
   local t = Theme:Get()
-  local c = (kind == "head") and t.gold or t.text
+  local c = t[W.tints[fs] or ((kind == "head") and "gold" or "text")] or t.text
   fs:SetTextColor(c[1], c[2], c[3], 1)
+end
+
+-- Panels opened from the game's settings panel (History, Welcome) must sit above it, like the guide does.
+function W.AboveSettings(frame, normal)
+  local settings = SettingsPanel
+  frame:SetFrameStrata((settings and settings.IsShown and settings:IsShown()) and "FULLSCREEN_DIALOG" or normal)
+end
+
+-- A label that keeps a theme colour (dim, gold...) through theme changes.
+function W.Tint(fs, role)
+  W.tints[fs] = role
+  local c = Theme:Get()[role] or Theme:Get().text
+  fs:SetTextColor(c[1], c[2], c[3], 1)
+end
+
+-- New text size or theme: every label at once.
+function W.RestyleAll()
+  for fs, kind in pairs(W.fonts) do
+    W.StyleFont(fs, kind)
+  end
 end
 
 -- A themed panel (§7, themes chosen 2026-11-28): no flat colour. Layers, back to front:

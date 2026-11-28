@@ -101,8 +101,11 @@ function History:Wipe()
       f.record, f.unsaved = nil, nil
     end
   end
-  History.bossCacheKey, History.bossCache = nil, nil
+  History.virtualCache = {}
   History.version = (History.version or 0) + 1
+  if WS.FightCard and WS.FightCard.Forget then
+    WS.FightCard:Forget() -- the seal and /dps chronicle pointed at a deleted fight (review)
+  end
   WS:Trace("history WIPED (%d fights)", n)
   WS:Fire("HISTORY_CHANGED")
   WS:Fire("REFRESH")
@@ -156,9 +159,9 @@ local function slim(rec)
     -- world fights (now only the notable ones: elites, dummies) keep the other players' top 5 spells too: their
     -- breakdown was empty (screenshot, 2026-11-28). The many trash and PvP fights keep only yours.
     copy.sp = { me = rec.sp and rec.sp.me or {}, top = rec.kind == "world" and rec.sp and rec.sp.top or {} }
-    -- the enemy list stays for world fights ("Damage to enemies" was empty in the history for an elite); only the
-    -- many trash and PvP fights drop it
-    if rec.kind ~= "world" then
+    -- the enemy list stays for world fights ("Damage to enemies" was empty in the history for an elite) and for
+    -- dungeon trash ("This dungeon" adds up every fight of the run); only the many PvP fights drop it
+    if rec.kind == "pvp" then
       copy.en = nil
     end
     return copy
@@ -253,6 +256,7 @@ function History:OnFightSettled(rec, fight)
   if History:WorthSaving(rec, fight) then
     WS:Trace("fight STORED %s kind=%s dur=%s sessions=%d sources=%d mySpellRows=%d tips=%d", tostring(rec.encName),
       tostring(rec.kind), tostring(rec.dur), #rec.sids, nSources, mySpells, #tips)
+    History:NoteBoss(rec) -- before storing: a boss killed again starts a new run
     table.insert(db.fights, slim(rec))
     if not WS:InCombat() then
       WS.Store:Prune()
@@ -291,22 +295,178 @@ function History:OnFightUpdated(rec, fight)
   end
 end
 
--- Instance visits (for "Solo jefes") ------------------------------------------------------------------------------------
-function History:UpdateVisit()
-  local inside, kind, instID, name = API.Instance()
-  if inside and (kind == "party" or kind == "raid") then
-    if not History.visit or History.visit.inst ~= instID then
-      History.visit = { inst = instID, name = name, since = time and time() or 0 }
-      WS:Fire("VISIT_CHANGED", History.visit)
-    end
+-- Instance runs ("This dungeon" and "Bosses only") -----------------------------------------------------------------------
+-- A run starts when you enter a dungeon or raid. It survives a /reload and a run back from the graveyard, and a new one
+-- starts when you enter another instance or difficulty, come back after RUN_GAP outside, or pull again a boss you
+-- already killed in this run (the instance was reset: the new run then starts when you last came in). Before 0.3.0
+-- the run lived only in memory: a /reload inside forgot the bosses already killed, and two runs of the same dungeon
+-- were added together.
+History.RUN_GAP = 30 * 60
+
+local function saveVisit(v)
+  History.visit = v
+  if WS.char then
+    WS.char.visit = v
   end
 end
 
--- Virtual session "Solo jefes": sum of stored boss fights of the current visit (§5.3). Returns a record-like table.
--- Cached until the stored fights or the visit change: it was rebuilt (a scan of every stored fight and a new table)
--- on every refresh, so the painter's record cache never hit (audit, 0.1.6).
-History.bossCacheKey = nil
-function History:BossesOfVisit()
+local function newRun(inst, kind, diff, name, since)
+  local now = time and time() or 0
+  saveVisit({ inst = inst, kind = kind, diff = diff, name = name, since = since or now, entered = now, killed = {} })
+  WS:Fire("VISIT_CHANGED", History.visit)
+end
+
+function History:UpdateVisit()
+  local inside, kind, instID, name, diff = API.Instance()
+  local now = time and time() or 0
+  local v = History.visit
+  if inside and (kind == "party" or kind == "raid") then
+    if not v or v.inst ~= instID or v.diff ~= diff or (v.left and now - v.left > History.RUN_GAP) then
+      newRun(instID, kind, diff, name)
+    elseif v.left then
+      v.entered, v.left = now, nil -- back from the graveyard, a repair or a /reload: the same run
+      saveVisit(v)
+    end
+  elseif v and not v.left then
+    v.left = now
+    saveVisit(v)
+  end
+end
+
+-- Called for every boss fight kept in the history, before it is stored.
+function History:NoteBoss(rec)
+  local v = History.visit
+  if rec.kind ~= "boss" or not v or rec.inst ~= v.inst or rec.enc == nil then
+    return
+  end
+  v.killed = v.killed or {}
+  if v.killed[rec.enc] then
+    -- a boss of this run killed again: the instance was reset. The new run began when you last came in.
+    newRun(v.inst, v.kind, v.diff, v.name, v.entered)
+    v = History.visit
+  end
+  if rec.ok then
+    v.killed[rec.enc] = true
+    saveVisit(v)
+  end
+end
+
+function History:InRun(f, v)
+  v = v or History.visit
+  return v ~= nil and v.inst ~= nil and f.inst == v.inst and (f.t or 0) >= (v.since or 0)
+end
+
+-- Sums several stored fights into one record-like table: players' totals, deaths, enemies and your spells. Other
+-- players' spells are summed only when every fight kept them (bosses); trash keeps only yours, so for a whole run
+-- their breakdown says so instead of showing a partial list.
+local function sumSpells(into, list)
+  for _, sp in ipairs(list or {}) do
+    local k = sp.key or sp.name or ("#" .. tostring(sp.ids and sp.ids[1]))
+    local row = into.by[k]
+    if not row then
+      row = { key = k, name = sp.name, ids = {}, total = 0, aps = 0, pet = sp.pet, other = sp.other }
+      into.by[k] = row
+      into.list[#into.list + 1] = row
+    end
+    for _, id in ipairs(sp.ids or {}) do
+      local known = false
+      for _, have in ipairs(row.ids) do
+        if have == id then known = true end
+      end
+      if not known then row.ids[#row.ids + 1] = id end
+    end
+    row.total = row.total + (sp.total or 0)
+    row.avoid = row.avoid or sp.avoid
+    row.deadly = row.deadly or sp.deadly
+  end
+end
+
+local function finishSpells(acc, dur)
+  for _, row in ipairs(acc.list) do
+    row.aps = dur > 0 and row.total / dur or 0
+    row.ranks = #row.ids > 1 and #row.ids or nil
+  end
+  table.sort(acc.list, function(a, b)
+    if a.total == b.total then return a.key < b.key end
+    return a.total > b.total
+  end)
+  return acc.list
+end
+
+function History:Combine(parts, id)
+  local out = { id = id, kind = "virtual", dur = 0, src = {}, en = {}, complete = {}, n = #parts, sp = { me = {}, top = {} } }
+  local mine, theirs, enemies = {}, {}, {}
+  local othersKept = true
+  for _, f in ipairs(parts) do
+    out.dur = out.dur + (f.dur or 0)
+    for typeKey in pairs(f.complete or {}) do
+      out.complete[typeKey] = true
+    end
+    for k, row in pairs(f.src or {}) do
+      local o = out.src[k]
+      if not o then
+        o = { n = row.n, c = row.c, me = row.me, tot = {}, aps = {} }
+        out.src[k] = o
+      end
+      for t, v in pairs(row.tot or {}) do
+        o.tot[t] = (o.tot[t] or 0) + v
+      end
+      if row.d then
+        o.d = { n = ((o.d and o.d.n) or 0) + (row.d.n or 0), t = row.d.t, recap = row.d.recap }
+      end
+    end
+    for _, e in ipairs(f.en or {}) do
+      local k = tostring(e.id or e.n)
+      local o = enemies[k]
+      if not o then
+        o = { id = e.id, n = e.n, cls = e.cls, tot = 0 }
+        enemies[k] = o
+        out.en[#out.en + 1] = o
+      end
+      o.tot = o.tot + (e.tot or 0)
+    end
+    for typeKey, list in pairs(f.sp and f.sp.me or {}) do
+      mine[typeKey] = mine[typeKey] or { by = {}, list = {} }
+      sumSpells(mine[typeKey], list)
+    end
+    if f.kind ~= "boss" then
+      othersKept = false
+    end
+    for srcKey, byType in pairs(f.sp and f.sp.top or {}) do
+      theirs[srcKey] = theirs[srcKey] or {}
+      for typeKey, list in pairs(byType) do
+        theirs[srcKey][typeKey] = theirs[srcKey][typeKey] or { by = {}, list = {} }
+        sumSpells(theirs[srcKey][typeKey], list)
+      end
+    end
+  end
+  for _, row in pairs(out.src) do
+    for t, v in pairs(row.tot) do
+      row.aps[t] = out.dur > 0 and v / out.dur or 0
+    end
+  end
+  for typeKey, acc in pairs(mine) do
+    out.sp.me[typeKey] = finishSpells(acc, out.dur)
+  end
+  if othersKept then
+    for srcKey, byType in pairs(theirs) do
+      out.sp.top[srcKey] = {}
+      for typeKey, acc in pairs(byType) do
+        local list = finishSpells(acc, out.dur)
+        for i = #list, 6, -1 do list[i] = nil end
+        out.sp.top[srcKey][typeKey] = list
+      end
+    end
+  else
+    out.othersPartial = true
+  end
+  return out
+end
+
+-- Virtual sessions (§5.3), cached until the stored fights or the run change: rebuilding them on every refresh
+-- defeated the painter's record cache (audit, 0.1.6).
+History.virtualCache = {}
+local function virtual(id, wanted)
   local v = History.visit
   if not v then
     return nil
@@ -315,53 +475,37 @@ function History:BossesOfVisit()
   local last = fights[#fights]
   local key = tostring(v.inst) .. ":" .. tostring(v.since) .. ":" .. #fights .. ":" .. tostring(last and last.id)
     .. ":" .. tostring(History.version)
-  if History.bossCacheKey == key then
-    return History.bossCache
+  local c = History.virtualCache[id]
+  if c and c.key == key then
+    return c.rec
   end
-  History.bossCacheKey = key
-  History.bossCache = History:BuildBossesOfVisit(v)
-  return History.bossCache
-end
-
-function History:BuildBossesOfVisit(v)
   local parts = {}
-  for _, f in ipairs(WS.db.fights) do
-    if f.kind == "boss" and f.inst == v.inst and (f.t or 0) >= v.since then
+  for _, f in ipairs(fights) do
+    if History:InRun(f, v) and wanted(f) then
       parts[#parts + 1] = f
     end
   end
-  if #parts == 0 then
-    return nil
+  local rec = #parts > 0 and History:Combine(parts, id) or nil
+  if rec then
+    rec.encName, rec.instName = v.name, v.name
   end
-  local out = { id = "bosses", kind = "virtual", dur = 0, src = {}, order = {}, en = {}, complete = {}, n = #parts }
-  for _, f in ipairs(parts) do
-    out.dur = out.dur + (f.dur or 0)
-    for typeKey in pairs(f.complete or {}) do
-      out.complete[typeKey] = true
-    end
-    for k, row in pairs(f.src) do
-      local o = out.src[k]
-      if not o then
-        o = { n = row.n, c = row.c, me = row.me, tot = {}, aps = {} }
-        out.src[k] = o
-      end
-      for t, v in pairs(row.tot) do
-        o.tot[t] = (o.tot[t] or 0) + v
-      end
-      if row.d then
-        o.d = { n = ((o.d and o.d.n) or 0) + (row.d.n or 0), t = row.d.t, recap = row.d.recap }
-      end
-    end
-  end
-  for k, row in pairs(out.src) do
-    for t, v in pairs(row.tot) do
-      row.aps[t] = out.dur > 0 and v / out.dur or 0
-    end
-  end
-  return out
+  History.virtualCache[id] = { key = key, rec = rec }
+  return rec
+end
+
+-- "Bosses only": the bosses of this run.
+function History:BossesOfVisit()
+  return virtual("bosses", function(f) return f.kind == "boss" end)
+end
+
+-- "This dungeon" / "This raid": every fight of this run, bosses and trash.
+function History:WholeRun()
+  return virtual("run", function(f) return f.kind == "boss" or f.kind == "trash" end)
 end
 
 function History:OnInitialize()
+  -- the run survives a /reload or a relog (it is checked again on PLAYER_ENTERING_WORLD)
+  History.visit = WS.char and WS.char.visit or nil
   -- remember notable targets during combat (fallback for "is this world fight worth keeping?")
   WS:RegisterEvent("PLAYER_TARGET_CHANGED", History, function() noteTarget() end)
   WS:On("COMBAT_STARTED", History, function() noteTarget() end)

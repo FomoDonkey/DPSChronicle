@@ -124,6 +124,13 @@ C_Timer = {}
 function C_Timer.After(seconds, fn)
   table.insert(SIM.timers, { at = SIM.now + seconds, fn = fn })
 end
+-- a one-shot timer that can be cancelled (the chronicle's auto-fold): it was missing, so the fold never ran in tests
+function C_Timer.NewTimer(seconds, fn)
+  local t = { cancelled = false }
+  function t:Cancel() self.cancelled = true end
+  C_Timer.After(seconds, function() if not t.cancelled then fn() end end)
+  return t
+end
 function C_Timer.NewTicker(seconds, fn)
   local ticker = { cancelled = false }
   function ticker:Cancel() self.cancelled = true end

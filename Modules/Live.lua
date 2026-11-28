@@ -71,15 +71,20 @@ function Live:View(win)
     return { mode = "live", chip = chip, stype = ST.Current, badges = badges }
   elseif session == "overall" then
     return { mode = "live", chip = State:ChipOverall(), stype = ST.Overall }
-  elseif session == "bosses" then
+  elseif session == "bosses" or session == "run" then
     if not State.R then
       return { mode = "live", chip = "LIVE", stype = ST.Current, subtitle = L.SESSION_WILL_ADD }
     end
-    local rec = WS.History:BossesOfVisit()
+    local rec
+    if session == "bosses" then
+      rec = WS.History:BossesOfVisit()
+    else
+      rec = WS.History:WholeRun()
+    end
     if rec then
       return { mode = "record", chip = "FINAL", rec = rec }
     end
-    return { mode = "empty", chip = "EMPTY", text = L.EMPTY_NO_BOSSES }
+    return { mode = "empty", chip = "EMPTY", text = session == "bosses" and L.EMPTY_NO_BOSSES or L.EMPTY_NO_RUN }
   elseif type(session) == "string" and session:find("^fight:") then
     local rec = storedFight(session:sub(7))
     if rec then
@@ -97,6 +102,16 @@ local function hideRow(row)
     row:Hide()
   end
   row.lastClass, row.lastMe = nil, nil
+end
+
+-- Per-second unit of a metric's footer: shields and damage taken are not "DPS".
+function Live.Unit(typeKey)
+  if typeKey == "HealingDone" or typeKey == "Absorbs" then
+    return L.UNIT_HPS
+  elseif typeKey == "DamageDone" or typeKey == "EnemyDamageTaken" then
+    return L.UNIT_DPS
+  end
+  return L.UNIT_PER_SEC
 end
 
 -- Rank labels built once ("1.", "2.", ...): no string building on every refresh.
@@ -144,6 +159,8 @@ local function paintLiveRow(win, row, src, raw, m, rank)
   row.name.wsText = nil -- text set through the sink is not tracked by setPlain
   if Secret.is(nm) then
     row:SetLiveName(nm)
+  elseif win.cfg.metric == "EnemyDamageTaken" then
+    row:SetLiveName(nm or "?") -- "first names only" is for players, not "Cazador Roca Negra"
   else
     row:SetLiveName(firstName(nm) or "?")
   end
@@ -154,6 +171,7 @@ local function paintLiveRow(win, row, src, raw, m, rank)
     setPlain(row.sec, "")
     row.showPct = false
     row:SetLiveBar(1, 1, true)
+    row:SetLiveShare(0, 1) -- the share thread of the metric shown before stayed under the death rows
   else
     row.value.wsText, row.sec.wsText = nil, nil
     if m.perSecond then
@@ -225,10 +243,13 @@ function Live:PaintLive(win, view)
       hideRow(row)
     end
   end
-  if count == 0 then
-    setPlain(win.empty, State.R and L.EMPTY_NO_DATA or L.EMPTY_WAITING)
+  -- "only me" and you are not in this list (enemies, often interrupts or deaths): say so, not a blank window
+  local nothing = count == 0 or (solo and not myIndex)
+  if nothing then
+    setPlain(win.empty, count == 0 and (State.R and L.EMPTY_NO_DATA or L.EMPTY_WAITING)
+      or (L["EMPTY_" .. m.type] or L.EMPTY_NO_DATA))
   end
-  win.empty:SetShown(count == 0)
+  win.empty:SetShown(nothing)
   -- footer
   setPlain(win.foot.name, L.FOOT_GROUP)
   if raw then
@@ -240,23 +261,28 @@ function Live:PaintLive(win, view)
   local total = raw and num(raw.totalAmount, nil)
   local dur = API.Duration(view.stype)
   if total and dur and dur > 0 and not m.count and not m.deaths then
-    setPlain(win.foot.right, Format.Abbrev(total / dur) .. " " .. (m.type == "HealingDone" and L.UNIT_HPS or L.UNIT_DPS))
+    setPlain(win.foot.right, Format.Abbrev(total / dur) .. " " .. Live.Unit(m.type))
   else
     setPlain(win.foot.right, view.subtitle or "")
   end
-  Live:PaintGhost(win, ghostRow, myIndex and sources[myIndex] or nil, m)
+  -- the ghost compares the CURRENT fight with your record: never the overall total (it sat pinned past the mark)
+  local current = view.stype == API.SessionType.Current
+  Live:PaintGhost(win, current and ghostRow or nil, current and myIndex and sources[myIndex] or nil, m)
   return dur
 end
 
 -- Ghost of your record (§5.1): drawn by the game from your secret total; we only compute the expected total.
 function Live:PaintGhost(win, row, src, m)
+  if not row or not src or m.type ~= "DamageDone" then
+    row = nil -- another metric: your row's ghost goes too (it stayed frozen after Damage -> Healing)
+  end
   for _, r in ipairs(win.rows) do
     if r ~= row and r.ghostShown then
       r.ghost:Hide()
       r.ghostShown = false
     end
   end
-  if not row or not src or m.type ~= "DamageDone" then
+  if not row then
     return
   end
   local best = Live:RecordForCurrentFight()
@@ -304,24 +330,24 @@ local function recordRows(rec, typeKey, solo)
     return c
   end
   local rows = Snapshot.Rows(rec, typeKey)
-  if solo then
-    local mine = {}
-    for _, r in ipairs(rows) do
-      if r.me then mine[1] = r end
-    end
-    rows = mine
-  end
   local values, total = {}, 0
   for i, r in ipairs(rows) do
     values[i] = r.value
     total = total + r.value
   end
+  local pcts = Format.ListPercents(values)
+  local max = rows[1] and rows[1].value or 0
   local myIndex
   for i, r in ipairs(rows) do
     if r.me then myIndex = i end
   end
-  c = { rows = rows, pcts = Format.ListPercents(values), max = rows[1] and rows[1].value or 0, total = total,
-    myIndex = myIndex }
+  if solo then
+    -- "only me": your row alone, but with your real share of the group (it read 100%) and the group's total
+    rows = myIndex and { rows[myIndex] } or {}
+    pcts = myIndex and { pcts[myIndex] } or {}
+    myIndex = myIndex and 1 or nil
+  end
+  c = { rows = rows, pcts = pcts, max = max, total = total, myIndex = myIndex }
   byRec[ck] = c
   return c
 end
@@ -351,6 +377,7 @@ function Live:PaintRecord(win, view)
       if m.deaths then
         local t = r.death and r.death.t
         setPlain(row.value, t and t >= 0 and Format.Duration(t) or "-")
+        setPlain(row.sec, "") -- the previous metric's value stayed next to each death time
         row.showPct = false
         row:SetLiveBar(1, 1, true)
         row:SetLiveShare(0, 1)
@@ -403,10 +430,14 @@ function Live:PaintRecord(win, view)
     setPlain(win.empty, L["EMPTY_" .. m.type] or L.EMPTY_NO_DATA)
   end
   win.empty:SetShown(#rows == 0)
-  setPlain(win.foot.name, rec.kind == "virtual" and string.format(L.FOOT_BOSSES, rec.n or 0) or L.FOOT_GROUP)
+  local footName = L.FOOT_GROUP
+  if rec.kind == "virtual" then
+    footName = string.format(rec.id == "run" and L.FOOT_FIGHTS or L.FOOT_BOSSES, rec.n or 0)
+  end
+  setPlain(win.foot.name, footName)
   setPlain(win.foot.value, Format.Display(total))
   if dur and not m.count and not m.deaths then
-    setPlain(win.foot.right, Format.Abbrev(total / dur) .. " " .. (m.type == "HealingDone" and L.UNIT_HPS or L.UNIT_DPS))
+    setPlain(win.foot.right, Format.Abbrev(total / dur) .. " " .. Live.Unit(m.type))
   else
     setPlain(win.foot.right, "")
   end
@@ -417,11 +448,13 @@ function Live:PaintEmpty(win, view)
   for _, row in ipairs(win.rows) do
     hideRow(row)
   end
-  win.empty:SetText(view.text or "")
+  -- through setPlain: a plain SetText left its cache stale, so the next view skipped the same text (blank footer)
+  setPlain(win.empty, view.text or "")
   win.empty:Show()
-  win.foot.name:SetText("")
-  win.foot.value:SetText("")
-  win.foot.right:SetText("")
+  win.foot.value.wsText = nil
+  setPlain(win.foot.name, "")
+  setPlain(win.foot.value, "")
+  setPlain(win.foot.right, "")
 end
 
 function Live:PaintWindow(win)
@@ -504,7 +537,8 @@ function Live:PaintBreakdownLive()
   local bd = WS.Breakdown
   local m = WS.Meter.METRICS[bd.metric] or WS.Meter.METRICS.DamageDone
   local guid = API.PlayerGUID()
-  local raw = guid and API.SourceByType(API.SessionType.Current, API.Type[m.type], guid)
+  -- the session the breakdown was opened from: Overall showed the current fight's spells (review)
+  local raw = guid and API.SourceByType(bd.stype or API.SessionType.Current, API.Type[m.type], guid)
   local spells = raw and raw.combatSpells
   if type(spells) ~= "table" then
     spells = {}
@@ -576,7 +610,7 @@ function Live:PaintSpellRows(rows, spells, emptyText)
       row:SetLiveValue(sp.total or 0)
       row:SetLiveSecondary(sp.aps or 0)
       row:SetLiveBar(sp.total or 0, max)
-      row.pct:SetText(pcts[i] or "")
+      setPlain(row.pct, pcts[i] or "") -- the live breakdown clears it with setPlain: a plain SetText left it stale
       if sp.deadly then
         Theme:SetIcon(row.badge, "deadly")
         row.badge:Show()
@@ -615,7 +649,16 @@ function Live:RowTooltip(win, row)
       tip.frame:SetLiveSecondary(s.amountPerSecond)
     end
     local enemies = win.cfg.metric == "EnemyDamageTaken"
-    tip:SetFooter(enemies and L.TIP_ENEMY_TOTAL_ONLY or (src.me and L.TIP_YOU_LIVE or L.TIP_LIVE_DETAILS))
+    local overall = win.view and win.view.stype == API.SessionType.Overall
+    local footer
+    if enemies then
+      footer = L.TIP_ENEMY_TOTAL_ONLY
+    elseif overall then
+      footer = src.me and L.TIP_CLICK_BREAKDOWN or L.BD_OVERALL_OTHERS
+    else
+      footer = src.me and L.TIP_YOU_LIVE or L.TIP_LIVE_DETAILS
+    end
+    tip:SetFooter(footer)
     tip:Show()
     return
   end

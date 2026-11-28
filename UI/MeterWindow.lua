@@ -126,10 +126,11 @@ Meter.layoutVersion = 1
 
 function Meter:LayoutRow(win, row)
   local width = win.frame:GetWidth()
-  if row.lw == width and row.lp == row.showPct and row.lv == Meter.layoutVersion then
+  local badge = row.badgeShown == true -- the name makes room for it
+  if row.lw == width and row.lp == row.showPct and row.lv == Meter.layoutVersion and row.lb == badge then
     return
   end
-  row.lw, row.lp, row.lv = width, row.showPct, Meter.layoutVersion
+  row.lw, row.lp, row.lv, row.lb = width, row.showPct, Meter.layoutVersion, badge
   local showSec = width >= 220
   local showRank = width >= 190
   local showName = width >= 170
@@ -167,7 +168,8 @@ function Meter:LayoutRow(win, row)
   if showName then
     -- both sides anchored to the row: the name never sizes anything (§10.2.5)
     row.name:SetPoint("LEFT", row, "LEFT", x, 0)
-    row.name:SetPoint("RIGHT", row, "RIGHT", -right - 2, 0)
+    -- clear of the badge (elite star, avoidable icon): it covered the end of long names (review)
+    row.name:SetPoint("RIGHT", row, "RIGHT", -right - 2 - (row.badgeShown and 13 or 0), 0)
   end
   local t = Theme:Get()
   W.SetColor(row.selfMark, t.self)
@@ -404,7 +406,7 @@ function Meter:CreateWindow(index)
   foot.value:SetWidth(60)
   foot.right = W.Font(foot, "value", "OVERLAY", "RIGHT")
   foot.right:SetPoint("RIGHT", -18, 0) -- clear of the resize grip (screenshot: "37 DPS" touched it)
-  foot.right:SetWidth(90)
+  foot.right:SetPoint("LEFT", foot.value, "RIGHT", 4, 0) -- all the room left (a fixed 90 px cut the texts)
   Sink.Attach(foot)
   win.foot = foot
   -- empty state text
@@ -599,13 +601,14 @@ function Meter:SetHeader(win, chipCode, badges, timerSeconds)
   local width = win.frame:GetWidth()
   local head = win.head
   -- labels, widths and chip style only change with the metric, the session, the width, the state or the theme
-  if head.hMetric ~= cfg.metric or head.hSession ~= cfg.session or head.hWidth ~= width or head.hv ~= Meter.layoutVersion then
-    head.hMetric, head.hSession, head.hWidth, head.hv = cfg.metric, cfg.session, width, Meter.layoutVersion
+  local sessionLabel = Meter:SessionLabel(cfg.session) -- "This dungeon" becomes "This raid" with the run
+  if head.hMetric ~= cfg.metric or head.hSession ~= sessionLabel or head.hWidth ~= width or head.hv ~= Meter.layoutVersion then
+    head.hMetric, head.hSession, head.hWidth, head.hv = cfg.metric, sessionLabel, width, Meter.layoutVersion
     -- full and short titles: the layout uses the short one only when the full one leaves no room for the session
     head.metricFull = L[m.label] or cfg.metric
     head.metricShort = L[m.label .. "_SHORT"] or head.metricFull
     head.metric.label:SetText(head.metricFull)
-    head.session.label:SetText(Meter:SessionLabel(cfg.session))
+    head.session.label:SetText(sessionLabel)
     head.hChip = nil
     head.dirty = true
   end
@@ -688,7 +691,8 @@ local function planHeader(win, metricText)
   local head = win.head
   local width = win.frame:GetWidth()
   head.metric.label:SetText(metricText)
-  local plan = { metricW = math.min(110, textWidth(head.metric.label) + 4) }
+  local fullW = textWidth(head.metric.label) + 4
+  local plan = { metricW = math.min(110, fullW), metricCut = fullW > 110 }
   local free = width - CREST - plan.metricW - (3 + 16 + 2 + 14) - 4 -- left of the fold button, right of the title
   plan.chipShown = head.chip:IsShown()
   if plan.chipShown then
@@ -718,9 +722,11 @@ end
 function Meter:LayoutHeader(win)
   local head = win.head
   local plan = planHeader(win, head.metricFull or head.metric.label:GetText() or "")
-  if not plan.session and head.metricShort and head.metricShort ~= head.metricFull then
+  if (not plan.session or plan.metricCut) and head.metricShort and head.metricShort ~= head.metricFull then
     local short = planHeader(win, head.metricShort)
-    if short.session or (short.word and not plan.word) or (short.timer and not plan.timer) then
+    -- also when the full title is cut anyway: "Damage to ene..." when "Enemies" fits (review)
+    if short.session or (short.word and not plan.word) or (short.timer and not plan.timer)
+      or (plan.metricCut and not short.metricCut) then
       plan = short -- the short title ("Damage") makes room for the rest
     else
       head.metric.label:SetText(head.metricFull)
@@ -759,6 +765,10 @@ function Meter:SessionLabel(session)
   if session == "current" then return L.SESSION_CURRENT end
   if session == "overall" then return L.SESSION_OVERALL end
   if session == "bosses" then return L.SESSION_BOSSES end
+  if session == "run" then
+    local v = WS.History and WS.History.visit
+    return (v and v.kind == "raid") and L.SESSION_RUN_RAID or L.SESSION_RUN_DUNGEON
+  end
   return L.SESSION_PAST
 end
 
@@ -768,10 +778,13 @@ function Meter:ShouldShow()
   if Meter.forceShown then
     return true -- demo and guide
   end
-  if s.companion or s.visibility == "hidden" or Meter.userHidden then
+  if s.companion or Meter.userHidden then
     return false
   end
-  if s.collapsed then
+  if Meter.expanded == true and not Meter.autoExpanded then
+    return true -- you asked for it (/dps, the pill, a fight from the history): it was ignored when folded (review)
+  end
+  if s.collapsed or s.visibility == "hidden" then
     return false -- folded into the pill by the player (it stays folded until the pill is clicked)
   end
   if s.visibility == "always" then
@@ -801,34 +814,45 @@ function Meter:Fold()
 end
 
 function Meter:Unfold()
+  Meter:Show()
+end
+
+-- Show the meter because you asked: unfolds it, whatever the visibility setting says.
+function Meter:Show()
   WS.settings.collapsed = false
   Meter.userHidden = false
   Meter.expanded = true
+  Meter.autoExpanded = false -- your request, not the elite-target one
   Meter:UpdateVisibility()
   WS:Fire("REFRESH")
+end
+
+function Meter:Hide()
+  Meter.userHidden = true
+  Meter.expanded = false
+  Meter:UpdateVisibility()
 end
 
 function Meter:ToggleAll()
   if Meter:ShouldShow() then
-    Meter.userHidden = true
-    Meter.expanded = false
+    Meter:Hide()
   else
-    Meter.userHidden = false
-    Meter.expanded = true
+    Meter:Show()
   end
-  Meter:UpdateVisibility()
-  WS:Fire("REFRESH")
 end
 
+-- One lock for every window: each window used to flip its own state, so they could end up opposite (review).
 function Meter:ToggleLock()
+  local first = Meter.windows[1]
+  local locked = not (first and first.locked)
   for _, win in pairs(Meter.windows) do
-    win.locked = not win.locked
-    win.cfg.locked = win.locked -- remembered between sessions
-    win.frame.locked = win.locked
-    win.grip:SetShown(not win.locked)
-    win.frame:EnableMouse(not (win.locked and WS.settings.clickThrough))
+    win.locked = locked
+    win.cfg.locked = locked -- remembered between sessions
+    win.frame.locked = locked
+    win.grip:SetShown(not locked)
+    win.frame:EnableMouse(not (locked and WS.settings.clickThrough))
   end
-  WS:Print(Meter.windows[1] and Meter.windows[1].locked and L.LOCKED or L.UNLOCKED)
+  WS:Print(locked and L.LOCKED or L.UNLOCKED)
 end
 
 function Meter:CycleMetric(step)
@@ -872,7 +896,7 @@ end
 function Meter:SessionMenu(win)
   contextMenu(win.head.session, function(root)
     root:CreateTitle(L.MENU_SESSION)
-    for _, key in ipairs({ "current", "overall", "bosses" }) do
+    for _, key in ipairs({ "current", "run", "bosses", "overall" }) do
       root:CreateRadio(Meter:SessionLabel(key), function(v) return win.cfg.session == v end, function(v)
         win.cfg.session = v
         WS:Fire("REFRESH")
@@ -932,12 +956,14 @@ function Meter:WindowMenu(win)
   end)
 end
 
-function Meter:AddWindow()
+function Meter:AddWindow(metric)
   local windows = WS.settings.windows
   if #windows >= 2 then
     return
   end
-  windows[#windows + 1] = { metric = "HealingDone", session = "current", rows = 5, width = 240 }
+  local first = Meter.windows[1]
+  windows[#windows + 1] = { metric = metric or "HealingDone", session = "current", rows = 5, width = 240,
+    locked = first and first.locked or nil } -- the same lock as the others
   local index = #windows
   local pooled = Meter.pool and Meter.pool[index]
   if pooled then
@@ -1061,6 +1087,15 @@ function Meter:OnEnable()
   end
   WS:On("COMBAT_STARTED", Meter, function() Meter:UpdateVisibility() end)
   WS:On("COMBAT_ENDED", Meter, function() Meter:UpdateVisibility() end)
+  -- "in combat" hides the meter when the fight is sealed (FINAL), seconds after combat ends: nothing rechecked it
+  local function combatOnly()
+    if WS.settings.visibility == "combat" then
+      Meter:UpdateVisibility()
+    end
+  end
+  for _, message in ipairs({ "STATE_CHANGED", "FIGHT_SETTLED", "FIGHT_NOT_SAVED", "FIGHT_SHOWN" }) do
+    WS:On(message, Meter, combatOnly)
+  end
   WS:On("SETTING_CHANGED", Meter, function(_, key)
     if key == "reduceMotion" then
       Meter:UpdateMenuHint()
@@ -1069,12 +1104,8 @@ function Meter:OnEnable()
       W.RefreshPanels() -- every panel (meter, chronicle, breakdown, pill, tooltip, dialogs) re-styles itself
     end
     if key == "theme" or key == "textScale" or key == "barHeight" then
+      W.RestyleAll() -- every label of every panel, not only the meter's rows
       for _, win in pairs(Meter.windows) do
-        for _, row in ipairs(win.rows) do
-          for _, fs in ipairs({ row.rank, row.name, row.value, row.sec, row.pct }) do
-            W.StyleFont(fs, fs == row.name and "name" or "value")
-          end
-        end
         Meter:ApplyLayout(win)
       end
     end
@@ -1087,12 +1118,14 @@ function Meter:OnEnable()
       Meter:LayoutHeader(win)
     end
   end)
-  WS:On("CHRONICLE_SHOWN", Meter, function()
+  local function noSeal()
     for _, win in pairs(Meter.windows) do
       win.head.chronWanted = false
       Meter:LayoutHeader(win)
     end
-  end)
+  end
+  WS:On("CHRONICLE_SHOWN", Meter, noSeal)
+  WS:On("CHRONICLE_CLEARED", Meter, noSeal)
   WS:On("ERROR_REPORTED", Meter, function()
     for _, win in pairs(Meter.windows) do
       win.head.err:Show()

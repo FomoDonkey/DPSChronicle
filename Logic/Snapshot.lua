@@ -143,6 +143,7 @@ function Snapshot.BuildFight(meta, parts, merge)
     hpmax = meta.hpmax, att = meta.att, src = {}, order = {}, en = {}, sp = { me = {}, top = {} }, namesHidden = false,
     complete = {},
   }
+  local enemyRows = {}
   local function addSource(typeKey, s)
     local k = s.key or ("?" .. typeKey .. ":" .. s.index .. ":" .. (s.class or ""))
     local row = rec.src[k]
@@ -173,7 +174,16 @@ function Snapshot.BuildFight(meta, parts, merge)
       elseif typeKey == "EnemyDamageTaken" and type(sess) == "table" and sess.sources then
         rec.complete.EnemyDamageTaken = true
         for _, s in ipairs(sess.sources) do
-          rec.en[#rec.en + 1] = { id = s.creatureID, n = s.name, cls = s.classification, tot = s.total }
+          -- one row per enemy: a fight split into two game sessions listed the same enemy twice (review)
+          local k = tostring(s.creatureID or s.name)
+          local e = enemyRows[k]
+          if e then
+            e.tot = (e.tot or 0) + (s.total or 0)
+          else
+            e = { id = s.creatureID, n = s.name, cls = s.classification, tot = s.total }
+            enemyRows[k] = e
+            rec.en[#rec.en + 1] = e
+          end
         end
       end
     end

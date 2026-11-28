@@ -92,7 +92,8 @@ function Insights.Build(ctx)
         subtitle = { kind = delta > 0 and "up" or "down", pct = math.floor(math.abs(delta) * 100 + 0.5) }
       end
     end
-  elseif rec.ok and r and r.wins == 0 then
+  elseif rec.ok and r and not r.healer and r.wins == 0 then
+    -- healers' wins are not counted (no DPS record): every kill said "First victory here" (review, 2026-11-28)
     subtitle = { kind = "first" }
   end
 
@@ -110,17 +111,21 @@ function Insights.Build(ctx)
   -- C7: your utility (positive)
   local mine = (me.tot.Interrupts or 0) + (me.tot.Dispels or 0)
   if mine >= Insights.UTILITY_MIN then
-    local best = true
+    -- "more than anyone" is about the one thing the tip names, and only when nobody did as many: the sum of both,
+    -- and ties, made it claim "more than anyone" falsely (review, 2026-11-28)
+    local field = (me.tot.Interrupts or 0) >= (me.tot.Dispels or 0) and "Interrupts" or "Dispels"
+    local n = me.tot[field] or 0
+    local best = n > 0
     for _, row in pairs(rec.src) do
-      if not row.me and (row.tot.Interrupts or 0) + (row.tot.Dispels or 0) > mine then
+      if not row.me and (row.tot[field] or 0) >= n then
         best = false
       end
     end
     local text
-    if (me.tot.Interrupts or 0) >= (me.tot.Dispels or 0) then
-      text = string.format(best and L().TIP_INTERRUPTS_BEST or L().TIP_INTERRUPTS, me.tot.Interrupts or 0)
+    if field == "Interrupts" then
+      text = string.format(best and L().TIP_INTERRUPTS_BEST or L().TIP_INTERRUPTS, n)
     else
-      text = string.format(best and L().TIP_DISPELS_BEST or L().TIP_DISPELS, me.tot.Dispels or 0)
+      text = string.format(best and L().TIP_DISPELS_BEST or L().TIP_DISPELS, n)
     end
     add(7, "C7", "interrupt", text)
   end

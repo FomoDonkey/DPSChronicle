@@ -26,12 +26,44 @@ local function epoch()
   return WS.char and WS.char.epoch or 1
 end
 
-local function seenSet()
+-- Per epoch, saved with the character: the game sessions seen, the ones already dealt with (stored, shown but not
+-- kept, or forgotten), and the ones from before the epoch (ignored). Before 0.3.0 only memory knew the last two:
+-- after a /reload, a zone change or a cleared history, the game's kept sessions were captured again as new fights,
+-- classified by where you stood at that moment (review, 2026-11-28).
+local function seenTable()
   local char = WS.char
   if type(char.seen) ~= "table" or char.seen.epoch ~= char.epoch then
-    char.seen = { epoch = char.epoch, ids = {} }
+    char.seen = { epoch = char.epoch, ids = {}, done = {}, ignored = {} }
   end
-  return char.seen.ids
+  char.seen.done = char.seen.done or {}
+  char.seen.ignored = char.seen.ignored or {}
+  return char.seen
+end
+
+local function seenSet()
+  return seenTable().ids
+end
+
+-- A session whose fight was stored, not kept or forgotten: never capture it again in this epoch.
+function State:MarkDone(k)
+  local e, id = tostring(k or ""):match("^(%d+):(%d+)$")
+  if tonumber(e) == epoch() and tonumber(id) then
+    seenTable().done[tonumber(id)] = true
+  end
+end
+
+function State:IsDone(id)
+  return seenTable().done[id] == true
+end
+
+-- After a /reload memory is empty: the sessions from before this epoch are still to be ignored.
+function State:RestoreIgnored()
+  if State.ignored == nil and WS.char then
+    State.ignored = {}
+    for id in pairs(seenTable().ignored) do
+      State.ignored[id] = true
+    end
+  end
 end
 
 -- Q: measured from event intervals in combat (P5), clamp(3 x median, 2, 6); Q0 until 20 intervals exist.
@@ -414,6 +446,9 @@ function events:DAMAGE_METER_COMBAT_SESSION_UPDATED(_, mtype, id)
   local e = epoch()
   local k = key(e, readId)
   local seen = seenSet()
+  if not State.sessions[k] and State:IsDone(readId) then
+    return -- a late event of a session already dealt with (after a /reload, or forgotten): not a new fight
+  end
   if not seen[readId] or not State.sessions[k] then
     -- a Current session we had not seen: the previous one is over
     if State.S and State.S ~= k then
@@ -489,6 +524,7 @@ function events:ENCOUNTER_END(_, encounterID, name, difficultyID, groupSize, suc
 end
 
 function events:PLAYER_ENTERING_WORLD(_, isInitialLogin, isReload)
+  State:RestoreIgnored()
   if isInitialLogin and not isReload then
     -- the game keeps its sessions across logins (seen 2026-11-28: 30 old fights after a restart). They are from
     -- before this login: never adopt or reconcile them (§4.4.10). NewEpoch ignores them.
@@ -510,7 +546,7 @@ end
 function State:NewEpoch(reason)
   local char = WS.char
   char.epoch = (char.epoch or 1) + 1
-  char.seen = { epoch = char.epoch, ids = {} }
+  char.seen = { epoch = char.epoch, ids = {}, done = {}, ignored = {} }
   -- The sessions the game still lists at this moment are from BEFORE this epoch: never capture them again. The real
   -- client sent DAMAGE_METER_RESET without clearing its 30 sessions, and the new epoch re-captured all of them
   -- (keys are epoch:id) as if they were new, classified by where the player stood NOW (trace, 2026-11-28).
@@ -521,6 +557,7 @@ function State:NewEpoch(reason)
     if type(id) == "number" then
       State.ignored[id] = true
       char.seen.ids[id] = true
+      char.seen.ignored[id] = true -- kept for a /reload
       n = n + 1
     end
   end
@@ -549,7 +586,7 @@ function State:ResolveCurrent()
   local candidate
   for _, info in ipairs(list) do
     local id = Secret.read(info.sessionID)
-    if type(id) == "number" and not (State.ignored and State.ignored[id]) then
+    if type(id) == "number" and not (State.ignored and State.ignored[id]) and not State:IsDone(id) then
       local dur = Secret.read(info.durationSeconds)
       if dur == nil then
         candidate = id -- open session
@@ -622,6 +659,7 @@ function State:OnInitialize()
   WS:On("FIGHT_SETTLED", State, trimLater)
   WS:On("FIGHT_NOT_SAVED", State, trimLater)
   State.R = Secret.readable()
+  State:RestoreIgnored()
   for event, fn in pairs(events) do
     WS:RegisterEvent(event, events, fn)
   end

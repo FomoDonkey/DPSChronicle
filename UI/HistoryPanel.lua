@@ -115,9 +115,7 @@ local function newRow(parent, i)
       local win = WS.Meter.windows[1]
       if win then
         win.cfg.session = "fight:" .. self.fight.id
-        WS.Meter.expanded = true
-        WS.Meter:UpdateVisibility()
-        WS:Fire("REFRESH")
+        WS.Meter:Show() -- also when folded into the pill (the click did nothing you could see)
       end
       HP.selected = self.fight.id
       HP:Refresh()
@@ -137,8 +135,7 @@ local function build()
   f.title:SetText(L.HISTORY_TITLE)
   f.count = W.Font(f, "small", "OVERLAY", "LEFT")
   f.count:SetPoint("LEFT", f.title, "RIGHT", 10, 0)
-  local dim = Theme:Get().dim
-  f.count:SetTextColor(dim[1], dim[2], dim[3])
+  W.Tint(f.count, "dim")
   f.close = W.CloseButton(f, function() f:Hide() end)
   f.close:SetPoint("TOPRIGHT", -4, -4)
   -- tabs: All | Solo | Party | Raid | PvP (text + a gold underline on the selected one, count in brackets)
@@ -186,7 +183,7 @@ local function build()
   f.head = W.Font(f, "small", "OVERLAY", "RIGHT")
   f.head:SetPoint("TOPRIGHT", -18, -62)
   f.head:SetText(L.HISTORY_COLUMNS)
-  f.head:SetTextColor(dim[1], dim[2], dim[3])
+  W.Tint(f.head, "dim")
   f.list = CreateFrame("Frame", nil, f)
   f.list:SetPoint("TOPLEFT", 12, -78)
   f.list:SetPoint("BOTTOMRIGHT", -12, 26)
@@ -209,7 +206,7 @@ local function build()
   f.hint = W.Font(f, "small", "OVERLAY", "LEFT")
   f.hint:SetPoint("BOTTOMLEFT", 14, 9)
   f.hint:SetText(L.HISTORY_HINT)
-  f.hint:SetTextColor(dim[1], dim[2], dim[3])
+  W.Tint(f.hint, "dim")
   f:EnableMouseWheel(true)
   f:SetScript("OnMouseWheel", function(_, delta)
     HP.offset = HP.offset - delta * 3
@@ -275,7 +272,11 @@ function HP:Refresh()
       r:Hide()
     end
   end
-  f.empty:SetText((WS.db and #WS.db.fights > 0) and L.HISTORY_EMPTY_TAB or L.HISTORY_EMPTY)
+  local emptyText = L.HISTORY_EMPTY
+  if WS.db and #WS.db.fights > 0 then
+    emptyText = HP.bossesOnly and L.HISTORY_EMPTY_BOSSES or L.HISTORY_EMPTY_TAB -- the filter is part of the reason
+  end
+  f.empty:SetText(emptyText)
   f.empty:SetShown(#list == 0)
   -- thumb size and position
   local h = f.list:GetHeight() or (ROWS * (ROW_H + 1))
@@ -302,6 +303,7 @@ function HP:Open()
     self.frame:SetPoint("CENTER", UIParent, "CENTER", -120, 60)
   end
   HP.offset = 0
+  W.AboveSettings(self.frame, "HIGH")
   self.frame:Show()
   HP:Refresh()
 end

@@ -342,7 +342,7 @@ function WS:HandleSlash(input)
   input = (input or ""):gsub("^%s+", ""):gsub("%s+$", "")
   local word, rest = input:match("^(%S+)%s*(.-)$")
   word = word and word:gsub("[A-Z]", string.lower) or ""
-  local command = commands[word]
+  local command = commands[word] -- "help", "ayuda" or any unknown word: the list below
   if command then
     safeCall("/dps " .. word, command.fn, rest)
   elseif word == "" then
