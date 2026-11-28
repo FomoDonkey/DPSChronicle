@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+.venv/
+events.jsonl
+tools/remote.local.json
+dist/
+tools/mockup/*.png
+
+# personal working notes: never published
+tasks/
+.claude/
+
+# logo: raw renders and render metadata (rebuilt by art/logo/*.py); the finished logos stay
+art/logo/out/tome_raw*.png
+art/logo/out/*_meta.json
+
+# internal notes (competitor analysis, API research): not published
+research/
+# comparison images made while designing the logo
+art/logo/out/antes_despues.png
+art/logo/out/compare_safeloot.png

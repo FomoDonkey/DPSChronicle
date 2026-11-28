@@ -1,0 +1,48 @@
+## Interface: 16001
+## Title: |cffe0b65aDPS Chronicle|r
+## Notes: DPS, damage & healing meter for WoW: Forever, with fight chronicles: not just who did the most, but why, and how to do better.
+## Notes-esES: Medidor de DPS, daño y sanación para WoW: Forever, con crónicas de combate: no solo quién hizo más, sino por qué y cómo mejorar.
+## Notes-esMX: Medidor de DPS, daño y sanación para WoW: Forever, con crónicas de combate: no solo quién hizo más, sino por qué y cómo mejorar.
+## Author: FomoDonkey
+## Version: 0.2.8
+## SavedVariables: DPSChronicleDB
+## SavedVariablesPerCharacter: DPSChronicleCharDB
+## IconTexture: Interface\AddOns\DPSChronicle\Media\logo
+## AddonCompartmentFunc: DPSChronicle_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: DPSChronicle_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: DPSChronicle_OnAddonCompartmentLeave
+## Category: Combat
+
+Core\Init.lua
+Locales\enUS.lua
+Locales\esES.lua
+Core\Secret.lua
+Core\API.lua
+Core\Store.lua
+Logic\Format.lua
+Logic\SpellKeys.lua
+Logic\Snapshot.lua
+Logic\Records.lua
+Logic\Insights.lua
+Core\State.lua
+Modules\Capture.lua
+Modules\History.lua
+Modules\CastLog.lua
+UI\Theme.lua
+UI\Widgets.lua
+UI\SecretSink.lua
+UI\LiveTooltip.lua
+UI\Dialogs.lua
+UI\MeterWindow.lua
+Modules\Live.lua
+Modules\Threat.lua
+UI\Breakdown.lua
+UI\Ritual.lua
+UI\FightCard.lua
+UI\Pill.lua
+UI\HistoryPanel.lua
+Modules\Demo.lua
+Modules\Diagnostics.lua
+UI\Guide.lua
+UI\Welcome.lua
+UI\Settings.lua

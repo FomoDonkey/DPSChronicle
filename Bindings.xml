@@ -1,0 +1,8 @@
+<Bindings>
+  <!-- the header goes on the FIRST binding only: repeating it made the game log "Binding header ... loaded more
+       than once" (FrameXML.log, real client, 2026-11-28) -->
+  <Binding name="DPSCHRONICLE_TOGGLE" header="DPSCHRONICLE" category="ADDONS">DPSChronicle_Toggle()</Binding>
+  <Binding name="DPSCHRONICLE_NEXT_METRIC" category="ADDONS">DPSChronicle_NextMetric()</Binding>
+  <Binding name="DPSCHRONICLE_LAST_CHRONICLE" category="ADDONS">DPSChronicle_LastChronicle()</Binding>
+  <Binding name="DPSCHRONICLE_UNLOCK" category="ADDONS">DPSChronicle_Unlock()</Binding>
+</Bindings>

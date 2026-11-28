@@ -1,0 +1,15 @@
+package-as: DPSChronicle
+
+ignore:
+  - tests
+  - tools
+  - docs
+  - research
+  - art
+  - .claude
+  - .gitattributes
+  - tasks
+  - README.md
+  - CHANGELOG.md
+  - events.jsonl
+  - .gitignore

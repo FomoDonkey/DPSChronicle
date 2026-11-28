@@ -1,0 +1,1 @@
+A damage and healing meter for WoW: Forever that tells you which numbers are exact, explains every boss fight in a short chronicle, and stays out of your way when you play alone. History by solo, party, raid and PvP.
