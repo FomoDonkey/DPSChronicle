@@ -116,7 +116,7 @@ local function build()
     c.note = W.Font(c, "small", "OVERLAY", "LEFT")
     c.note:SetPoint("TOPLEFT", c.icon, "BOTTOMLEFT", 0, -3)
     c.note:SetPoint("RIGHT", c, "RIGHT", 0, 0)
-    c.note:SetWordWrap(true)
+    W.Wrap(c.note, 3)
     c.note:SetText(L[e[3]])
     local dim = Theme:Get().dim
     c.note:SetTextColor(dim[1], dim[2], dim[3])

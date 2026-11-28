@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.9 (2026-11-28) — "Damage to enemies" and notes that are no longer cut
+- **Clicking an enemy in "Damage to enemies" no longer opens an empty breakdown.** Only each enemy's total damage is kept, so there are no spells to show. The panel opened anyway and spoke of "this player". The enemy's tooltip now says why there is no breakdown, and no longer offers a click.
+- **Enemies keep their full name** with "First names only" on: "Cazador Roca Negra", not "Cazador". The option is for players.
+- **The breakdown's note for a player with no saved spells is shown whole**, on several lines. The fix in 0.2.8 turned on word wrap, but every label is limited to one line, so it was still cut with "...". The panel also grows to hold a long note. The same limit is lifted for the guide's notes and the welcome texts.
+- The test simulator now counts lines like the client (word wrap, maximum lines, cut text), and the game's tooltip remembers its lines, so all of this is checked offline.
+
 ## 0.2.8 (2026-11-28) — fixes from the second batch of screenshots
 - **The meter's title no longer stays cut ("Da...").** The game's text width is bounded by the width a label already has. Once cut, the title kept measuring as cut and never grew back. The header now measures the full text (GetUnboundedStringWidth, or an unbounded label).
 - **Other players' breakdown in a saved open-world fight (an elite) shows their top spells.** It was empty, because only your spells were kept for world fights. Trash and PvP fights still keep only yours.

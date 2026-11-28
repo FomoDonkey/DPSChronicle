@@ -7,6 +7,7 @@ WS.Breakdown = BD
 local W, Theme, Sink = WS.Widgets, WS.Theme, WS.SecretSink
 local L = WS.L
 local ROWS, ROW_H = 16, 20
+local EMPTY_TOP = 16 -- the note shown instead of rows, below the column titles
 
 BD.rows = {}
 
@@ -90,10 +91,9 @@ function BD:Build()
     BD.rows[i] = newRow(f.list, i)
   end
   f.empty = W.Font(f.list, "body", "OVERLAY", "CENTER")
-  f.empty:SetPoint("TOP", 0, -30)
+  f.empty:SetPoint("TOP", 0, -EMPTY_TOP)
   f.empty:SetWidth(440)
-  if f.empty.SetWordWrap then f.empty:SetWordWrap(true) end -- it was cut: "...5 hechizos principal..."
-  f.empty:SetWordWrap(true)
+  W.Wrap(f.empty, 4)
   f:Hide()
   if UISpecialFrames then
     table.insert(UISpecialFrames, "DPSChronicleBreakdown")
@@ -102,10 +102,16 @@ function BD:Build()
 end
 
 -- The panel fits its content: 4 spells used to leave a big black gap (seen in the client, 2026-11-28).
+-- With no rows, the note decides: a two-line note used to spill below the panel.
 function BD:FitRows(n)
   if self.frame then
     local rows = math.max(3, math.min(ROWS, n or 0))
-    self.frame:SetHeight(72 + rows * (ROW_H + 1) + 14)
+    local body = rows * (ROW_H + 1)
+    local empty = self.frame.empty
+    if (n or 0) == 0 and empty:IsShown() and empty.GetStringHeight then
+      body = math.max(body, EMPTY_TOP + (tonumber(empty:GetStringHeight()) or 0) + 12)
+    end
+    self.frame:SetHeight(72 + body + 14)
   end
 end
 
@@ -139,6 +145,11 @@ end
 function BD:OpenFromRow(win, row)
   local src = row.source
   if not src then
+    return
+  end
+  if win.cfg.metric == "EnemyDamageTaken" then
+    -- only each enemy's total is kept: the panel would open empty, talking about "this player" (seen in the
+    -- client, 2026-11-28). The row's tooltip says why there is no breakdown.
     return
   end
   self:Build()

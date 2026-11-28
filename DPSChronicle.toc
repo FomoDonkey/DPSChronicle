@@ -4,7 +4,7 @@
 ## Notes-esES: Medidor de DPS, daño y sanación para WoW: Forever, con crónicas de combate: no solo quién hizo más, sino por qué y cómo mejorar.
 ## Notes-esMX: Medidor de DPS, daño y sanación para WoW: Forever, con crónicas de combate: no solo quién hizo más, sino por qué y cómo mejorar.
 ## Author: FomoDonkey
-## Version: 0.2.8
+## Version: 0.2.9
 ## SavedVariables: DPSChronicleDB
 ## SavedVariablesPerCharacter: DPSChronicleCharDB
 ## IconTexture: Interface\AddOns\DPSChronicle\Media\logo

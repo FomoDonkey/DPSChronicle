@@ -1003,6 +1003,12 @@ function Meter:RecordTooltip(win, row, shownName)
   end
   GameTooltip:SetOwner(row, "ANCHOR_LEFT")
   GameTooltip:SetText(shownName or L.NAME_HIDDEN, 1, 1, 1)
+  if src.enemy then
+    -- only each enemy's total is kept: no spells, and no "click" (it opens nothing)
+    GameTooltip:AddLine(L.TIP_ENEMY_TOTAL_ONLY, 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+    return
+  end
   local rec = src.record
   local m = Meter.METRICS[win.cfg.metric]
   local spells = (src.me and rec.sp and rec.sp.me and rec.sp.me[m.type])

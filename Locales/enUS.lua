@@ -126,6 +126,7 @@ L.BD_ONLY_TOP = "For other players DPS Chronicle keeps their top 5 spells."
 L.TIP_YOU_LIVE = "You - details when the fight closes"
 L.TIP_LIVE_DETAILS = "Details when the fight closes"
 L.TIP_CLICK_BREAKDOWN = "Click: full breakdown"
+L.TIP_ENEMY_TOTAL_ONLY = "For enemies only the total damage they took is kept, so there is no spell breakdown."
 
 L.CARD_VICTORY = "Victory"
 L.CARD_DEFEAT = "Defeat"

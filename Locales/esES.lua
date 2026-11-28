@@ -127,6 +127,7 @@ L.BD_ONLY_TOP = "De los demás jugadores, DPS Chronicle guarda sus 5 hechizos pr
 L.TIP_YOU_LIVE = "Tú - detalles al cerrarse la pelea"
 L.TIP_LIVE_DETAILS = "Detalles al cerrarse la pelea"
 L.TIP_CLICK_BREAKDOWN = "Clic: desglose completo"
+L.TIP_ENEMY_TOTAL_ONLY = "De los enemigos solo se guarda el daño total que recibieron, así que no hay desglose de hechizos."
 
 L.CARD_VICTORY = "Victoria"
 L.CARD_DEFEAT = "Derrota"

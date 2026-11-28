@@ -22,6 +22,16 @@ function W.Font(parent, kind, layer, justify)
   return fs
 end
 
+-- A W.Font that wraps onto up to `lines` lines. SetWordWrap(true) alone is not enough: W.Font caps every string
+-- at 1 line, and the text is cut with "..." (the breakdown's note for other players, seen in the client, 2026-11-28).
+function W.Wrap(fs, lines)
+  fs:SetWordWrap(true)
+  if fs.SetMaxLines then
+    fs:SetMaxLines(lines)
+  end
+  return fs
+end
+
 function W.StyleFont(fs, kind)
   local path
   if kind == "value" or kind == "chip" then

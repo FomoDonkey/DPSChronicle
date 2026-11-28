@@ -122,13 +122,14 @@ local function setRank(row, rank)
 end
 
 -- One reusable table per row describes what the row shows (read by clicks and tooltips).
-local function describe(row, live, index, me, class, rec, key, name)
+local function describe(row, live, index, me, class, rec, key, name, enemy)
   local s = row.source
   if not s then
     s = {}
     row.source = s
   end
   s.live, s.index, s.me, s.class, s.record, s.key, s.name = live, index, me, class, rec, key, name
+  s.enemy = enemy and true or false
 end
 
 local function paintLiveRow(win, row, src, raw, m, rank)
@@ -179,7 +180,7 @@ local function paintLiveRow(win, row, src, raw, m, rank)
     row.badgeShown = false
   end
   WS.Meter:LayoutRow(win, row)
-  describe(row, true, rank, me, class, nil, nil, nil)
+  describe(row, true, rank, me, class, nil, nil, nil, win.cfg.metric == "EnemyDamageTaken")
   if not row:IsShown() then
     row:Show()
   end
@@ -345,7 +346,8 @@ function Live:PaintRecord(win, view)
       row.lastClass, row.lastMe = r.class, isMe
       WS.Meter:ColorRow(row, r.class, r.me, r.enemy)
       setRank(row, idx)
-      setPlain(row.name, firstName(r.name) or L.NAME_HIDDEN)
+      -- "first names only" is for players: "Cazador Roca Negra" is not "Cazador" (seen in the client, 2026-11-28)
+      setPlain(row.name, (r.enemy and r.name or firstName(r.name)) or L.NAME_HIDDEN)
       if m.deaths then
         local t = r.death and r.death.t
         setPlain(row.value, t and t >= 0 and Format.Duration(t) or "-")
@@ -385,7 +387,7 @@ function Live:PaintRecord(win, view)
         row.badgeShown = badge ~= nil
       end
       WS.Meter:LayoutRow(win, row)
-      describe(row, false, idx, r.me, r.class, rec, r.key, r.name)
+      describe(row, false, idx, r.me, r.class, rec, r.key, r.name, r.enemy)
       if row.ghostShown then
         row.ghost:Hide()
         row.ghostShown = false
@@ -612,13 +614,14 @@ function Live:RowTooltip(win, row)
       tip.frame:SetLiveValue(s.totalAmount)
       tip.frame:SetLiveSecondary(s.amountPerSecond)
     end
-    tip:SetFooter(src.me and L.TIP_YOU_LIVE or L.TIP_LIVE_DETAILS)
+    local enemies = win.cfg.metric == "EnemyDamageTaken"
+    tip:SetFooter(enemies and L.TIP_ENEMY_TOTAL_ONLY or (src.me and L.TIP_YOU_LIVE or L.TIP_LIVE_DETAILS))
     tip:Show()
     return
   end
   if src.record then
     -- settled data is plain: the window shows it in the game's tooltip (UI, not this file)
-    WS.Meter:RecordTooltip(win, row, firstName(src.name))
+    WS.Meter:RecordTooltip(win, row, src.enemy and src.name or firstName(src.name))
   end
 end
 

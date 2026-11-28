@@ -283,6 +283,25 @@ function Widget:GetUnboundedStringWidth()
   if self._secretAspect then return newSecret(50) end
   return #(realToString(self._text or "")) * 6
 end
+-- Lines like the real client: word wrap is on by default and MaxLines 0 means "no cap". SetWordWrap(true) does not
+-- lift a MaxLines of 1: the text is still cut with "..." (the breakdown's note, seen in the client, 2026-11-28).
+local LINE_H = 14
+function Widget:SetWordWrap(on) self._wrap = on and true or false end
+function Widget:CanWordWrap() return self._wrap ~= false end
+function Widget:SetMaxLines(n) self._maxLines = n end
+function Widget:GetMaxLines() return self._maxLines or 0 end
+local function linesOf(fs)
+  local need = 1
+  local w = #(realToString(fs._text or "")) * 6
+  if fs._wrap ~= false and type(fs._width) == "number" and fs._width > 0 then
+    need = math.max(1, math.ceil(w / fs._width))
+  end
+  local cap = (fs._wrap == false) and 1 or ((fs._maxLines or 0) > 0 and fs._maxLines or math.huge)
+  return math.min(need, cap), need > cap or (fs._wrap == false and type(fs._width) == "number" and w > fs._width)
+end
+function Widget:GetNumLines() return (linesOf(self)) end
+function Widget:IsTruncated() local _, cut = linesOf(self); return cut end
+function Widget:GetStringHeight() return (linesOf(self)) * LINE_H end
 function Widget:SetFontObject(f) self._font = f end
 function Widget:GetFontObject() return self._font end
 function Widget:SetFont(path, size, flags) self._fontPath, self._fontSize = path, size; return true end
@@ -342,9 +361,17 @@ WorldFrame = newWidget("Frame", "WorldFrame")
 DEFAULT_CHAT_FRAME = newWidget("Frame", "ChatFrame1")
 function DEFAULT_CHAT_FRAME:AddMessage(msg) table.insert(SIM.printed, msg) end
 GameTooltip = newWidget("GameTooltip", "GameTooltip")
-function GameTooltip:SetText(t) rejectSecrets("GameTooltip(test policy: no live data)", t); self._text = t end
-function GameTooltip:AddLine(t) rejectSecrets("GameTooltip(test policy: no live data)", t) end
-function GameTooltip:AddDoubleLine(a, b) rejectSecrets("GameTooltip(test policy: no live data)", a, b) end
+function GameTooltip:SetText(t) rejectSecrets("GameTooltip(test policy: no live data)", t); self._text = t; self._lines = {} end
+function GameTooltip:AddLine(t)
+  rejectSecrets("GameTooltip(test policy: no live data)", t)
+  self._lines = self._lines or {}
+  table.insert(self._lines, t)
+end
+function GameTooltip:AddDoubleLine(a, b)
+  rejectSecrets("GameTooltip(test policy: no live data)", a, b)
+  self._lines = self._lines or {}
+  table.insert(self._lines, tostring(a) .. " | " .. tostring(b))
+end
 UISpecialFrames = {}
 function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a or 1, GetRGB = function(c) return c.r, c.g, c.b end,
   GetRGBA = function(c) return c.r, c.g, c.b, c.a end } end
