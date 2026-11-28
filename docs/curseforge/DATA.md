@@ -15,4 +15,6 @@
 - **Game version:** WoW Forever only
 - **Release type:** Beta, until a dungeon boss chronicle and a battleground have been seen in the real client. CurseForge resets the type to Release on every upload: set Beta again each time
 - **Changelog:** the section of that version in `CHANGELOG.md`
-- **Screenshots:** real ones from the game WITHOUT other players' names (`/dps shots` plays a demo with invented names)
+- **Screenshots:** real ones from the game WITHOUT other players' names (`/dps shots` plays a demo with invented names). The gallery is in `gallery/`, cropped around the add-on windows; the own character's name is blurred where it shows (meter row, player frame behind a panel)
+- **Gallery on CurseForge (Media tab):** each image has a title and a description. "Feature Media" (the star) puts an image in the carousel shown ABOVE the description. Featured: 1, 2, 3 and 5; "Settings" is only in the Gallery tab
+- **Images inside the description:** only 3 (meter section) and 2 (history section). Image 1 is not inside, because the carousel already opens with it. URLs: `https://media.forgecdn.net/attachments/2293/145..149/<name>-png.png`
