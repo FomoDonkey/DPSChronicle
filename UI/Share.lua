@@ -63,11 +63,15 @@ function Share:SessionRows(stype, typeKey)
   return rows, s.dur
 end
 
--- "Hogger"; a whole run: "The Deadmines, This dungeon".
+-- "Hogger"; a run: "The Deadmines, This dungeon", "The Deadmines, Whole run" (a past one) or "..., Bosses only".
 function Share:Subject(rec)
   local name = rec.encName or L.FIGHT_UNNAMED
   if rec.kind == "virtual" then
-    return name .. ", " .. (rec.id == "run" and WS.Meter:SessionLabel("run") or L.SESSION_BOSSES)
+    local what = L.SESSION_BOSSES
+    if rec.id == "run" then
+      what = rec.pastRun and L.SESSION_RUN_WHOLE or WS.Meter:SessionLabel("run")
+    end
+    return name .. ", " .. what
   end
   return name
 end

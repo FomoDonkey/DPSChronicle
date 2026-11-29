@@ -601,7 +601,8 @@ function Meter:SetHeader(win, chipCode, badges, timerSeconds)
   local width = win.frame:GetWidth()
   local head = win.head
   -- labels, widths and chip style only change with the metric, the session, the width, the state or the theme
-  local sessionLabel = Meter:SessionLabel(cfg.session) -- "This dungeon" becomes "This raid" with the run
+  -- "This dungeon" becomes "This raid" with the run; a boss or a past run shows its own name
+  local sessionLabel = Meter:SessionLabel(cfg.session, win.view and win.view.rec)
   if head.hMetric ~= cfg.metric or head.hSession ~= sessionLabel or head.hWidth ~= width or head.hv ~= Meter.layoutVersion then
     head.hMetric, head.hSession, head.hWidth, head.hv = cfg.metric, sessionLabel, width, Meter.layoutVersion
     -- full and short titles: the layout uses the short one only when the full one leaves no room for the session
@@ -761,13 +762,21 @@ function Meter:LayoutHeader(win)
   end
 end
 
-function Meter:SessionLabel(session)
+-- rec (optional): the record the window shows, for the name of a boss ("Grubbis") or a past run ("Gnomeregan").
+function Meter:SessionLabel(session, rec)
   if session == "current" then return L.SESSION_CURRENT end
   if session == "overall" then return L.SESSION_OVERALL end
   if session == "bosses" then return L.SESSION_BOSSES end
   if session == "run" then
     local v = WS.History and WS.History.visit
     return (v and v.kind == "raid") and L.SESSION_RUN_RAID or L.SESSION_RUN_DUNGEON
+  end
+  if type(session) == "string" and rec and type(rec.encName) == "string" then
+    if session:find("^pastboss:") then
+      return string.format(L.SESSION_PAST_BOSSES, rec.encName)
+    elseif session:find("^pastrun:") or session:find("^fight:") then
+      return rec.encName
+    end
   end
   return L.SESSION_PAST
 end
@@ -880,58 +889,106 @@ local function contextMenu(owner, build)
   end
 end
 
+-- The metric and session choices are filled into any menu description: the header's own menus (click the title or
+-- the session) and the window menu's "Metric >" and "Session >" submenus. Those used to be buttons that opened
+-- another menu from inside a click, and the session label in the header hides in a narrow window (0.3.1: "I can't
+-- find where to choose", in the real client).
+function Meter:FillMetricMenu(desc, win)
+  for _, key in ipairs(Meter.METRIC_ORDER) do
+    local m = Meter.METRICS[key]
+    desc:CreateRadio(L[m.label], function(v) return win.cfg.metric == v end, function(v)
+      win.cfg.metric = v
+      WS:Fire("REFRESH")
+    end, key)
+  end
+end
+
 function Meter:MetricMenu(win)
   contextMenu(win.head.metric, function(root)
     root:CreateTitle(L.MENU_METRIC)
-    for _, key in ipairs(Meter.METRIC_ORDER) do
-      local m = Meter.METRICS[key]
-      root:CreateRadio(L[m.label], function(v) return win.cfg.metric == v end, function(v)
-        win.cfg.metric = v
-        WS:Fire("REFRESH")
-      end, key)
+    Meter:FillMetricMenu(root, win)
+  end)
+end
+
+local function bossLabel(f)
+  return (f.encName or L.FIGHT_UNNAMED) .. "  " .. WS.Format.Duration(f.dur or 0) .. (f.ok == false and ("  " .. L.CARD_DEFEAT) or "")
+end
+
+function Meter:FillSessionMenu(desc, win)
+  local function choose(v)
+    win.cfg.session = v
+    WS:Fire("REFRESH")
+  end
+  local function isChosen(v) return win.cfg.session == v end
+  for _, key in ipairs({ "current", "run", "bosses", "overall" }) do
+    desc:CreateRadio(Meter:SessionLabel(key), isChosen, choose, key)
+  end
+  local H = WS.History
+  -- each boss of this run on its own (0.3.1): "Bosses only" adds them all up
+  local bosses = H and H:VisitBosses() or {}
+  if #bosses > 0 then
+    local v = H.visit
+    local list = desc:CreateButton((v and v.kind == "raid") and L.SESSION_RUN_BOSSES_RAID or L.SESSION_RUN_BOSSES)
+    for _, f in ipairs(bosses) do
+      list:CreateRadio(bossLabel(f), isChosen, choose, "fight:" .. f.id)
     end
+  end
+  -- finished runs, newest first (0.3.1): the whole run, its bosses added up, or one boss
+  local runs = H and H:PastRuns(10) or {}
+  if #runs > 0 then
+    local list = desc:CreateButton(L.SESSION_PAST_RUNS)
+    for _, r in ipairs(runs) do
+      local when = WS.HistoryPanel and WS.HistoryPanel.When(r.t) or ""
+      local label = when .. "  " .. (r.name or L.FIGHT_UNNAMED) .. "  " .. string.format(L.FOOT_BOSSES, #r.bosses)
+      local item = list:CreateButton(label)
+      item:CreateRadio(L.SESSION_RUN_WHOLE, isChosen, choose, "pastrun:" .. r.key)
+      if #r.bosses > 0 then
+        item:CreateRadio(L.SESSION_BOSSES, isChosen, choose, "pastboss:" .. r.key)
+        if item.CreateDivider then
+          item:CreateDivider()
+        end
+        for _, f in ipairs(r.bosses) do
+          item:CreateRadio(bossLabel(f), isChosen, choose, "fight:" .. f.id)
+        end
+      end
+    end
+  end
+  -- the last 12 fights only (the menu never grows: the full list lives in the scrolling history panel)
+  local past = desc:CreateButton(L.SESSION_PAST)
+  local fights = WS.db.fights
+  for i = #fights, math.max(1, #fights - 11), -1 do
+    local f = fights[i]
+    local when = WS.HistoryPanel and WS.HistoryPanel.When(f.t) or ""
+    local mark = f.kind == "boss" and (Theme:Markup("boss", 12) .. " ") or ""
+    local label = when .. "  " .. mark .. (f.encName or L.FIGHT_UNNAMED) .. "  " .. WS.Format.Duration(f.dur or 0)
+    past:CreateButton(label, function()
+      win.cfg.session = "fight:" .. f.id
+      WS:Fire("REFRESH")
+    end)
+  end
+  if #fights == 0 then
+    past:CreateButton(L.HISTORY_EMPTY, function() end)
+  end
+  if past.CreateDivider then
+    past:CreateDivider()
+  end
+  past:CreateButton(L.HISTORY_OPEN, function()
+    if WS.HistoryPanel then WS.HistoryPanel:Open() end
   end)
 end
 
 function Meter:SessionMenu(win)
   contextMenu(win.head.session, function(root)
     root:CreateTitle(L.MENU_SESSION)
-    for _, key in ipairs({ "current", "run", "bosses", "overall" }) do
-      root:CreateRadio(Meter:SessionLabel(key), function(v) return win.cfg.session == v end, function(v)
-        win.cfg.session = v
-        WS:Fire("REFRESH")
-      end, key)
-    end
-    -- the last 12 fights only (the menu never grows: the full list lives in the scrolling history panel)
-    local past = root:CreateButton(L.SESSION_PAST)
-    local fights = WS.db.fights
-    for i = #fights, math.max(1, #fights - 11), -1 do
-      local f = fights[i]
-      local when = WS.HistoryPanel and WS.HistoryPanel.When(f.t) or ""
-      local mark = f.kind == "boss" and (Theme:Markup("boss", 12) .. " ") or ""
-      local label = when .. "  " .. mark .. (f.encName or L.FIGHT_UNNAMED) .. "  " .. WS.Format.Duration(f.dur or 0)
-      past:CreateButton(label, function()
-        win.cfg.session = "fight:" .. f.id
-        WS:Fire("REFRESH")
-      end)
-    end
-    if #fights == 0 then
-      past:CreateButton(L.HISTORY_EMPTY, function() end)
-    end
-    if past.CreateDivider then
-      past:CreateDivider()
-    end
-    past:CreateButton(L.HISTORY_OPEN, function()
-      if WS.HistoryPanel then WS.HistoryPanel:Open() end
-    end)
+    Meter:FillSessionMenu(root, win)
   end)
 end
 
 function Meter:WindowMenu(win)
   contextMenu(win.frame, function(root)
     root:CreateTitle(L.ADDON_NAME)
-    root:CreateButton(L.MENU_METRIC, function() Meter:MetricMenu(win) end)
-    root:CreateButton(L.MENU_SESSION, function() Meter:SessionMenu(win) end)
+    Meter:FillMetricMenu(root:CreateButton(L.MENU_METRIC), win)
+    Meter:FillSessionMenu(root:CreateButton(L.MENU_SESSION), win)
     if WS.Share then
       -- what this window shows, to the chat you pick (only now, on this click)
       WS.Share:AddMenu(root, function() return WS.Share:FromWindow(win) end)

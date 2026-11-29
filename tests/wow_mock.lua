@@ -730,18 +730,24 @@ Settings = {
   VarType = { Boolean = "boolean", Number = "number", String = "string" },
 }
 MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
-MenuUtil = { CreateContextMenu = function(owner, gen) local root = { items = {} }
-  function root:CreateTitle(t) table.insert(self.items, { title = t }) end
-  local function element(c) function c:SetEnabled(v) self.disabled = not v end; return c end
-  function root:CreateButton(t, fn) local b = element({ text = t, fn = fn, items = {} }); table.insert(self.items, b)
-    function b:CreateButton(t2, fn2) local c = element({ text = t2, fn = fn2 }); table.insert(self.items, c); return c end
-    function b:CreateRadio(t2, isSel, setSel, v) local c = { text = t2, fn = function() setSel(v) end }; table.insert(self.items, c); return c end
-    function b:CreateTitle(t2) table.insert(self.items, { title = t2 }) end
-    function b:CreateDivider() table.insert(self.items, { divider = true }) end
-    return b end
-  function root:CreateRadio(t, isSel, setSel, v) local c = { text = t, fn = function() setSel(v) end }; table.insert(self.items, c); return c end
-  function root:CreateCheckbox(t, isSel, setSel, v) local c = { text = t, fn = function() setSel(v) end }; table.insert(self.items, c); return c end
-  function root:CreateDivider() table.insert(self.items, { divider = true }) end
+-- Menu descriptions nest like the real ones (a submenu is a button with items, at any depth). Radios record their
+-- value and whether they are selected; SetEnabled(false) marks an item as disabled.
+local function menuDesc(text, fn)
+  local d = { text = text, fn = fn, items = {} }
+  function d:SetEnabled(v) self.disabled = not v end
+  function d:CreateTitle(t) table.insert(self.items, { title = t }) end
+  function d:CreateDivider() table.insert(self.items, { divider = true }) end
+  function d:CreateButton(t, f) local c = menuDesc(t, f); table.insert(self.items, c); return c end
+  function d:CreateRadio(t, isSel, setSel, v)
+    local c = menuDesc(t, function() setSel(v) end)
+    c.value, c.isSelected = v, function() return isSel(v) end
+    table.insert(self.items, c); return c
+  end
+  function d:CreateCheckbox(t, isSel, setSel, v) local c = menuDesc(t, function() setSel(v) end); table.insert(self.items, c); return c end
+  return d
+end
+MenuUtil = { CreateContextMenu = function(owner, gen)
+  local root = menuDesc(nil, nil)
   gen(owner, root); SIM.lastMenu = root; return root end }
 SlashCmdList = {}
 hooksecurefunc = function(a, b, c)

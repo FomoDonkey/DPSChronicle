@@ -10,7 +10,7 @@ In WoW: Forever the combat log is closed to addons, and during combat the game h
 
 **Download:** [CurseForge](https://www.curseforge.com/wow/addons/dps-chronicle-damage-healing-meter) (beta, WoW: Forever only).
 
-In dungeons and raids it adds up the whole run (bosses and trash) or just its bosses. It also has a full fight history, a breakdown of your spells, a tank threat strip, three themes (Obsidian, Rock, High contrast) and a one-minute guide.
+In dungeons and raids it adds up the whole run (bosses and trash) or just its bosses, shows each boss on its own, and keeps your previous runs. It also has a full fight history, a breakdown of your spells, a tank threat strip, three themes (Obsidian, Rock, High contrast) and a one-minute guide.
 
 **Share in chat:** the meter's menu (and the chronicle's Share button) sends what the meter shows to your party, raid, instance, guild, say or a chat channel, or copies it for Discord. Only when you click, never in combat, never a hidden value.
 

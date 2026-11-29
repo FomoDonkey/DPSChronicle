@@ -85,6 +85,15 @@ function Live:View(win)
       return { mode = "record", chip = "FINAL", rec = rec }
     end
     return { mode = "empty", chip = "EMPTY", text = session == "bosses" and L.EMPTY_NO_BOSSES or L.EMPTY_NO_RUN }
+  elseif type(session) == "string" and (session:find("^pastrun:") or session:find("^pastboss:")) then
+    -- a finished run (0.3.1): whole or its bosses; gone (history cleared) -> back to the current fight
+    local bossesOnly = session:find("^pastboss:") ~= nil
+    local rec = WS.History:PastRunRecord(session:sub(bossesOnly and 10 or 9), bossesOnly)
+    if rec then
+      return { mode = "record", chip = "FINAL", rec = rec }
+    end
+    win.cfg.session = "current"
+    return Live:View(win)
   elseif type(session) == "string" and session:find("^fight:") then
     local rec = storedFight(session:sub(7))
     if rec then

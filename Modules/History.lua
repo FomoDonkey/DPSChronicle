@@ -503,6 +503,113 @@ function History:WholeRun()
   return virtual("run", function(f) return f.kind == "boss" or f.kind == "trash" end)
 end
 
+-- The bosses of this run, one by one (oldest first), to look at a single boss.
+function History:VisitBosses()
+  local out = {}
+  local v = History.visit
+  if not v then
+    return out
+  end
+  for _, f in ipairs(WS.db.fights) do
+    if f.kind == "boss" and History:InRun(f, v) then
+      out[#out + 1] = f
+    end
+  end
+  return out
+end
+
+-- Past runs (0.3.1), rebuilt from the stored fights: the runs played before this version are listed too. A run is the
+-- boss and trash fights of one instance and difficulty in a row. Another one starts in another instance or
+-- difficulty, after RUN_GAP without a fight there, or when a boss already killed in it is pulled again (a reset).
+-- Open-world fights in between do not cut a run (a trip out to repair). Cached until the stored fights change.
+History.runsCache = nil
+function History:Runs()
+  local fights = WS.db.fights
+  local last = fights[#fights]
+  local key = #fights .. ":" .. tostring(last and last.id) .. ":" .. tostring(History.version)
+  local c = History.runsCache
+  if c and c.key == key then
+    return c.list
+  end
+  local list, run = {}, nil
+  for _, f in ipairs(fights) do
+    if (f.kind == "boss" or f.kind == "trash") and f.inst ~= nil then
+      local t = f.t or 0
+      local reset = run and f.kind == "boss" and f.enc ~= nil and run.killed[f.enc]
+      local otherDiff = run and f.diff ~= nil and run.diff ~= nil and f.diff ~= run.diff
+      if not run or run.inst ~= f.inst or otherDiff or t - run.last > History.RUN_GAP or reset then
+        run = { inst = f.inst, diff = f.diff, name = f.instName, t = t, last = t, fights = {}, bosses = {}, killed = {},
+          key = tostring(f.inst) .. "@" .. tostring(f.id) }
+        list[#list + 1] = run
+      end
+      run.fights[#run.fights + 1] = f
+      run.last = math.max(run.last, t + (f.dur or 0))
+      run.name = run.name or f.instName
+      run.diff = run.diff or f.diff
+      if f.kind == "boss" then
+        run.bosses[#run.bosses + 1] = f
+        if f.ok and f.enc ~= nil then
+          run.killed[f.enc] = true
+        end
+      end
+    end
+  end
+  History.runsCache = { key = key, list = list, records = {} }
+  return list
+end
+
+-- Finished runs, newest first, without the one you are in ("This dungeon" shows that one).
+function History:PastRuns(max)
+  local out = {}
+  local runs = History:Runs()
+  local v = History.visit
+  for i = #runs, 1, -1 do
+    local r = runs[i]
+    local current = false
+    for _, f in ipairs(r.fights) do
+      if History:InRun(f, v) then
+        current = true
+        break
+      end
+    end
+    if not current then
+      out[#out + 1] = r
+      if max and #out >= max then
+        break
+      end
+    end
+  end
+  return out
+end
+
+function History:RunByKey(key)
+  for _, r in ipairs(History:Runs()) do
+    if r.key == key then
+      return r
+    end
+  end
+end
+
+-- A past run added up like "This dungeon" (whole) or "Bosses only" (bosses). The same table until the fights change:
+-- the painter caches its rows per record table.
+function History:PastRunRecord(key, bossesOnly)
+  local r = History:RunByKey(key)
+  if not r then
+    return nil
+  end
+  local records = History.runsCache.records
+  local ck = key .. (bossesOnly and "#b" or "#a")
+  if records[ck] == nil then
+    local parts = bossesOnly and r.bosses or r.fights
+    local rec = #parts > 0 and History:Combine(parts, bossesOnly and "bosses" or "run") or false
+    if rec then
+      rec.encName, rec.instName, rec.pastRun, rec.t = r.name, r.name, true, r.t
+    end
+    records[ck] = rec
+  end
+  return records[ck] or nil
+end
+
 function History:OnInitialize()
   -- the run survives a /reload or a relog (it is checked again on PLAYER_ENTERING_WORLD)
   History.visit = WS.char and WS.char.visit or nil

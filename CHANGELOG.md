@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 (2026-11-29) — choose a boss, or a dungeon you already finished
+After a real Gnomeregan run: "This dungeon" and "Bosses only" were there, but you could not choose much more.
+- **Session is now a submenu** of the meter's menu: it opens when you point at it. It used to be a button that opened a second menu, and the session name in the header hides when the window is narrow. Metric works the same way now.
+- **New: "Bosses of this dungeon"** (or "of this raid"): each boss on its own, with its numbers and its name in the header. "Bosses only" still adds them all up.
+- **New: "Previous dungeons and raids"**: every finished run (the 10 latest), with "Whole run", "Bosses only" and each of its bosses. They are rebuilt from your history, so runs played with 0.3.0 show up too. A run ends when you go to another dungeon or difficulty, after 30 minutes without a fight there, or when a boss you already killed is pulled again (the instance was reset).
+- Sharing a previous run in chat says which one ("The Deadmines, Whole run").
+
 ## 0.3.1 (2026-11-29) — share in chat
 **New: "Share in chat".** The meter's menu has a new entry: it sends what the window shows (its metric, its fight or run, "Only me" and first names included) to the chat you pick:
 - party, raid, instance (dungeon finder), guild, say, or any chat channel you joined ("1. General");
