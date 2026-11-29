@@ -128,6 +128,8 @@ local function build()
   f.btnBreakdown:SetPoint("BOTTOMLEFT", 12, 10)
   f.btnCopy = W.Button(f, L.CARD_COPY, function() Card:Copy() end, 70)
   f.btnCopy:SetPoint("LEFT", f.btnBreakdown, "RIGHT", 6, 0)
+  f.btnShare = W.Button(f, L.CARD_SHARE, function(self) Card:Share(self) end, 84)
+  f.btnShare:SetPoint("LEFT", f.btnCopy, "RIGHT", 6, 0)
   -- unroll animation
   local g = f:CreateAnimationGroup()
   local a = g:CreateAnimation("Alpha")
@@ -139,7 +141,7 @@ local function build()
   tr:SetDuration(0.22)
   f.appear = g
   -- movable from anywhere (tips and buttons included); once moved, it opens where you left it
-  local handles = { f, f.btnBreakdown, f.btnCopy, f.close }
+  local handles = { f, f.btnBreakdown, f.btnCopy, f.btnShare, f.close }
   for _, t in ipairs(f.tips) do
     handles[#handles + 1] = t
   end
@@ -409,6 +411,16 @@ function Card:Copy()
     lines[#lines + 1] = "- " .. (tip.long or tip.short or "")
   end
   WS.CopyBox:Open(table.concat(lines, "\n"))
+end
+
+-- The group's numbers of this fight to the chat you pick: healing if you healed it, damage otherwise.
+function Card:Share(owner)
+  local rec = self.shown
+  if not rec or not WS.Share then
+    return
+  end
+  local metric = rec.role == "HEALER" and "HealingDone" or "DamageDone"
+  WS.Share:OpenMenu(owner, function() return WS.Share:FromRecord(rec, metric) end)
 end
 
 function Card:OnEnable()

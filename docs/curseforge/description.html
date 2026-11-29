@@ -3,7 +3,7 @@
 <ul>
 <li><strong>It tells you which numbers are exact.</strong> A small chip says <em>LIVE</em> while you fight and <em>FINAL</em> when the fight is sealed. When combat ends, the numbers are read again and inked as final.</li>
 <li><strong>It explains each boss fight.</strong> A short chronicle shows your number, your top spells and up to three useful facts: what killed you, the avoidable damage you took, how much health the boss had left, or a new personal record.</li>
-<li><strong>It stays out of your way.</strong> Alone, a small pill with your DPS replaces the meter. Fold the meter with its "-" button any time. It never sends anything to chat.</li>
+<li><strong>It stays out of your way.</strong> Alone, a small pill with your DPS replaces the meter. Fold the meter with its "-" button any time. It writes in chat only when you click <em>Share in chat</em>.</li>
 </ul>
 <hr />
 <h2>What it does for you</h2>
@@ -12,6 +12,7 @@
 <li>Damage, DPS, healing, HPS, absorbs, interrupts, dispels, damage taken, avoidable damage taken, deaths and <strong>damage to enemies</strong>. Click the title to switch.</li>
 <li>Your row stands out. Click any row for the <strong>spell breakdown</strong>: all of your spells, and the top 5 of everyone else.</li>
 <li>Current fight, <strong>the whole dungeon or raid run</strong> (bosses and trash), just its bosses, overall, or any past fight. A new run starts by itself when you reset the instance.</li>
+<li><strong>Share in chat</strong> from the menu: what the meter shows goes to your party, raid, instance, guild, say or a chat channel you joined, or copy it for Discord. Only when you click, never in combat. The first line says <em>DPS Chronicle</em>, so your group knows where it comes from.</li>
 <li>Drag it from anywhere, resize it from the corner, lock it, add a second window.</li>
 <li>Three looks: <strong>Obsidian</strong>, <strong>Rock</strong> and <strong>High contrast</strong>. Text size, bar height and reduced motion in the settings.</li>
 </ul>
@@ -21,7 +22,7 @@
 <ul>
 <li>After every boss, and after long fights against elites in the world: your number, your top spells and up to three facts that matter.</li>
 <li>Personal records per boss and difficulty (for damage dealers and tanks).</li>
-<li>One click copies a short summary to paste in Discord.</li>
+<li>One click copies a short summary to paste in Discord, and <strong>Share</strong> sends the fight's numbers to the chat you pick.</li>
 </ul>
 <p><img src="https://media.forgecdn.net/attachments/2293/402/5-real-chronicle-png.png" alt="A real chronicle after an elite, with the full spell breakdown" width="977" height="400" /></p>
 <h3>The history</h3>
@@ -34,8 +35,8 @@
 <h2>New here? Check it yourself</h2>
 <ul>
 <li><strong>Open source</strong> and MIT licensed: <a href="https://github.com/FomoDonkey/DPSChronicle">github.com/FomoDonkey/DPSChronicle</a>. Every file in the download is plain text you can open, except seven small images.</li>
-<li><strong>Nothing to install outside the game.</strong> No program, no website account, no libraries. The download is 33 Lua files, 1 XML file, 7 images, the TOC and the licence.</li>
-<li><strong>It never sends anything to chat and never talks to other players' add-ons.</strong> After a few commands it shows you a short note in your own chat window, which only you see. Search the code for it.</li>
+<li><strong>Nothing to install outside the game.</strong> No program, no website account, no libraries. The download is 35 Lua files, 1 XML file, 7 images, the TOC and the licence.</li>
+<li><strong>It writes in chat only when you click <em>Share in chat</em>, and never talks to other players' add-ons.</strong> After a few commands it shows you a short note in your own chat window, which only you see. Search the code for it.</li>
 <li><strong>Your data stays on your PC</strong>, in the game's own saved variables.</li>
 </ul>
 <hr />
@@ -54,7 +55,7 @@
 <h2>Beta: what we know and what we are still confirming</h2>
 <ul>
 <li><strong>Confirmed in the real client:</strong> fights captured alone and in groups, the LIVE chip in combat, the history and its tabs, elites, your spell breakdown, the pill, and the English and Spanish interface.</li>
-<li><strong>Still being confirmed:</strong> the latest fix to resizing, the whole-run views and chronicles after dungeon and raid bosses, battlegrounds, and the tank threat strip.</li>
+<li><strong>Still being confirmed:</strong> sharing in chat inside dungeons and raids, the latest fix to resizing, the whole-run views and chronicles after dungeon and raid bosses, battlegrounds, and the tank threat strip.</li>
 </ul>
 <p>Found something odd? Open an issue on <a href="https://github.com/FomoDonkey/DPSChronicle/issues">GitHub</a> or leave a comment. A screenshot helps a lot.</p>
 <hr />
@@ -69,7 +70,7 @@
 <ul>
 <li><strong>Te dice qu&eacute; cifras son exactas:</strong> un chip con <em>VIVO</em> mientras peleas y <em>FINAL</em> cuando el combate queda sellado.</li>
 <li><strong>Te explica cada jefe:</strong> una cr&oacute;nica breve con tu cifra, tus hechizos principales y hasta tres datos &uacute;tiles: qu&eacute; te mat&oacute;, el da&ntilde;o evitable, cu&aacute;nta vida le quedaba al jefe o un r&eacute;cord personal.</li>
-<li><strong>No molesta:</strong> si juegas solo, una p&iacute;ldora peque&ntilde;a con tu DPS sustituye al medidor. Nunca env&iacute;a nada al chat.</li>
+<li><strong>No molesta:</strong> si juegas solo, una p&iacute;ldora peque&ntilde;a con tu DPS sustituye al medidor. Solo escribe en el chat cuando pulsas <em>Compartir en el chat</em>.</li>
 </ul>
-<p>Da&ntilde;o, DPS, sanaci&oacute;n, absorciones, interrupciones, disipaciones, da&ntilde;o recibido, da&ntilde;o evitable, muertes y <strong>da&ntilde;o a enemigos</strong>. Desglose de hechizos con un clic en cada fila. En mazmorras y bandas suma <strong>todo el recorrido</strong> (jefes y trash) o solo los jefes. Historial con pesta&ntilde;as <strong>Todos, Solo, Grupo, Banda y JcJ</strong>. Tres temas, gu&iacute;a de un minuto y ventanas que se mueven desde cualquier parte.</p>
-<p>Escribe <strong>/dps</strong> para mostrar u ocultar el medidor; las tres rayas doradas de arriba a la derecha abren el men&uacute;. C&oacute;digo abierto en <a href="https://github.com/FomoDonkey/DPSChronicle">GitHub</a>, sin programas, cuentas ni librer&iacute;as. Es una <strong>beta</strong>: el chip VIVO ya est&aacute; confirmado en combate; el &uacute;ltimo arreglo del cambio de tama&ntilde;o, las cr&oacute;nicas de jefes de mazmorra y banda, los campos de batalla y la franja de amenaza del tanque todav&iacute;a se est&aacute;n confirmando en el juego real.</p>
+<p>Da&ntilde;o, DPS, sanaci&oacute;n, absorciones, interrupciones, disipaciones, da&ntilde;o recibido, da&ntilde;o evitable, muertes y <strong>da&ntilde;o a enemigos</strong>. Desglose de hechizos con un clic en cada fila. En mazmorras y bandas suma <strong>todo el recorrido</strong> (jefes y trash) o solo los jefes. Historial con pesta&ntilde;as <strong>Todos, Solo, Grupo, Banda y JcJ</strong>. <strong>Compartir en el chat</strong>: lo que muestra el medidor, a tu grupo, banda, instancia, hermandad, decir o un canal, o copiarlo para Discord; solo con un clic y nunca en combate. Tres temas, gu&iacute;a de un minuto y ventanas que se mueven desde cualquier parte.</p>
+<p>Escribe <strong>/dps</strong> para mostrar u ocultar el medidor; las tres rayas doradas de arriba a la derecha abren el men&uacute;. C&oacute;digo abierto en <a href="https://github.com/FomoDonkey/DPSChronicle">GitHub</a>, sin programas, cuentas ni librer&iacute;as. Es una <strong>beta</strong>: el chip VIVO ya est&aacute; confirmado en combate; el &uacute;ltimo arreglo del cambio de tama&ntilde;o, las cr&oacute;nicas de jefes de mazmorra y banda, los campos de batalla y la franja de amenaza del tanque todav&iacute;a se est&aacute;n confirmando en el juego real, igual que compartir en el chat dentro de mazmorras y bandas.</p>

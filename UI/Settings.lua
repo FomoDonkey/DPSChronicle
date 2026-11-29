@@ -24,6 +24,7 @@ local OPTIONS = {
   { key = "saveWorld", choices = { "notable", "none", "all" } },
   { key = "threatRow", choices = { "auto", "on", "off" } },
   { key = "refreshHz", min = 2, max = 10, step = 1 },
+  { key = "reportLines", min = 3, max = 10, step = 1 },
 }
 
 local function onChanged(key, value)

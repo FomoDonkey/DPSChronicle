@@ -436,8 +436,27 @@ function UnitClassification(u) local x = unit(u); return x and (x.classification
 function UnitIsDeadOrGhost(u) local x = unit(u); return x and x.dead or false end
 function UnitAffectingCombat(u) local x = unit(u); return x and x.combat or false end
 function UnitGroupRolesAssigned(u) local x = unit(u); return x and x.role or "NONE" end
-function IsInGroup() return #SIM.group > 0 end
-function IsInRaid() return SIM.raid == true end
+LE_PARTY_CATEGORY_HOME, LE_PARTY_CATEGORY_INSTANCE = 1, 2
+-- the dungeon finder's group is its own category (INSTANCE_CHAT); SIM.instanceGroup = true puts you in one
+function IsInGroup(category)
+  if category == LE_PARTY_CATEGORY_INSTANCE then return SIM.instanceGroup == true end
+  return #SIM.group > 0
+end
+function IsInRaid(category)
+  if category == LE_PARTY_CATEGORY_INSTANCE then return false end
+  return SIM.raid == true
+end
+function IsInGuild() return SIM.guild == true end
+-- joined chat channels: id, name, disabled for each (SIM.channels = { { 1, "General" }, ... })
+function GetChannelList()
+  local out = {}
+  for _, c in ipairs(SIM.channels or {}) do
+    out[#out + 1] = c[1]; out[#out + 1] = c[2]; out[#out + 1] = c[3] or false
+  end
+  return unpack(out)
+end
+LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Guerrero", ROGUE = "Picaro", MAGE = "Mago", PRIEST = "Sacerdote",
+  HUNTER = "Cazador", WARLOCK = "Brujo", PALADIN = "Paladin", DRUID = "Druida", SHAMAN = "Chaman" }
 function GetNumGroupMembers() return #SIM.group > 0 and #SIM.group + 1 or 0 end
 function IsInInstance() return SIM.instance.inside, SIM.instance.kind end
 function GetInstanceInfo()
@@ -464,8 +483,17 @@ C_AddOns = {
   IsAddOnLoaded = function(name) return SIM.loadedAddons and SIM.loadedAddons[name] or false end,
 }
 C_CVar = { GetCVar = function(k) return SIM.cvars[k] end, SetCVar = function(k, v) SIM.cvars[k] = realToString(v); return true end }
-C_ChatInfo = { SendChatMessage = function(msg, chatType, _, target)
-  rejectSecrets("SendChatMessage", msg); table.insert(SIM.chat, { msg = msg, chatType = chatType, target = target }) end }
+-- like the game: a secret is a Lua error; a line over 255 bytes or with a "|" that is not an escape code is refused
+C_ChatInfo = {
+  SendChatMessage = function(msg, chatType, _, target)
+    rejectSecrets("SendChatMessage", msg)
+    if type(msg) ~= "string" or #msg > 255 then error("SendChatMessage: message too long", 2) end
+    if msg:find("|", 1, true) then error("SendChatMessage: invalid escape code in chat message", 2) end
+    if SIM.chatFails then error("SendChatMessage: blocked", 2) end
+    table.insert(SIM.chat, { msg = msg, chatType = chatType, target = target })
+  end,
+  InChatMessagingLockdown = function() return SIM.chatLockdown == true end,
+}
 C_VoiceChat = { SpeakText = noop, GetTtsVoices = function() return { { voiceID = 0 } } end }
 C_DeathRecap = {
   GetRecapEvents = function(id) return SIM.recaps and SIM.recaps[id] end,
@@ -704,13 +732,16 @@ Settings = {
 MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
 MenuUtil = { CreateContextMenu = function(owner, gen) local root = { items = {} }
   function root:CreateTitle(t) table.insert(self.items, { title = t }) end
-  function root:CreateButton(t, fn) local b = { text = t, fn = fn, items = {} }; table.insert(self.items, b)
-    function b:CreateButton(t2, fn2) local c = { text = t2, fn = fn2 }; table.insert(self.items, c); return c end
+  local function element(c) function c:SetEnabled(v) self.disabled = not v end; return c end
+  function root:CreateButton(t, fn) local b = element({ text = t, fn = fn, items = {} }); table.insert(self.items, b)
+    function b:CreateButton(t2, fn2) local c = element({ text = t2, fn = fn2 }); table.insert(self.items, c); return c end
     function b:CreateRadio(t2, isSel, setSel, v) local c = { text = t2, fn = function() setSel(v) end }; table.insert(self.items, c); return c end
+    function b:CreateTitle(t2) table.insert(self.items, { title = t2 }) end
+    function b:CreateDivider() table.insert(self.items, { divider = true }) end
     return b end
   function root:CreateRadio(t, isSel, setSel, v) local c = { text = t, fn = function() setSel(v) end }; table.insert(self.items, c); return c end
   function root:CreateCheckbox(t, isSel, setSel, v) local c = { text = t, fn = function() setSel(v) end }; table.insert(self.items, c); return c end
-  function root:CreateDivider() end
+  function root:CreateDivider() table.insert(self.items, { divider = true }) end
   gen(owner, root); SIM.lastMenu = root; return root end }
 SlashCmdList = {}
 hooksecurefunc = function(a, b, c)

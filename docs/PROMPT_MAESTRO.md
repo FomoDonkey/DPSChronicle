@@ -472,12 +472,13 @@ El color «tiene el aggro» se pone en la **textura** de la barra: `barra:GetSta
   - DPS (y «menos evitable por minuto vivo», solo si acabaste vivo y en encuentros con evitable);
   - cada récord guarda su desglose de hechizos (por nombre), su tiempo libre (`idle`) y la línea de las últimas 10 victorias.
 
-### 5.11 Informar [F3]
+### 5.11 Informar [F3] (hecho en 0.3.1: «Compartir en el chat»)
 - Solo con un clic y solo con datos asentados.
 - **Plantillas:** Utilidad, Daño, Sanación y Mi combate.
 - **Destinos:** grupo, banda, instancia, hermandad, susurro o Copiar.
 - 5 líneas por defecto, de ≤ 255 bytes, solo en ASCII. Con nombres secretos: «Jugador N (clase)».
 - Nunca se envía un valor secreto: se pasa por `Secret.read` antes [P12].
+- **0.3.1:** menú del medidor > «Compartir en el chat» (lo que muestra la ventana) y botón «Compartir» de la crónica (daño, o sanación si sanaste). Destinos: grupo, banda, instancia, hermandad, decir, canales unidos y Copiar; el susurro queda pendiente (los nombres de Forever llevan espacio). Cabecera siempre con «DPS Chronicle» (sin traducir); 5 jugadores por defecto (ajuste 3-10) + tu fila si estás más abajo. Nunca en combate ni con la demo. Código: `Logic/Report.lua` (puro) y `UI/Share.lua`. Cada envío anota `probes.P12_report` (canal, dentro de instancia, `InChatMessagingLockdown`, líneas enviadas).
 
 ### 5.12 Privacidad y ambiente
 - **[F1] Solo yo:** tu fila, tus hechizos, tu barra fantasma y tus récords.
@@ -907,7 +908,8 @@ UNIT_SPELLCAST_* (jugador) ─► CastLog ─► Casts      ENCOUNTER_* ─► E
 | `UNIT_SPELLCAST_*` (jugador) | ✔ | ☐ P7 |
 | `ENCOUNTER_START/END` (`encounterUnitStatus`), `BOSS_KILL` | ✔ | ☐ P8 |
 | `UnitDetailedThreatSituation`, `UnitThreatSituation` | ✔ | ☐ P10 |
-| `C_ChatInfo.SendChatMessage` | ✔ wiki | ☐ P12 |
+| `C_ChatInfo.SendChatMessage` (restringida para macros, no para addons) | ✔ | ☐ P12 |
+| `C_ChatInfo.InChatMessagingLockdown`, `GetChannelList`, `IsInGuild`, `IsInGroup(LE_PARTY_CATEGORY_INSTANCE)` | ✔ | ☐ P12 |
 | `PVP_MATCH_COMPLETE` | ✔ | ☐ P20 |
 | `C_EncodingUtil.*` | ✔ | ✅ (BlazonGuild) |
 

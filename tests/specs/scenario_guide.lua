@@ -68,6 +68,10 @@ test("the past-fights submenu stays short and links to the full history", functi
     if item.text == WS.L.SESSION_PAST then past = item end
   end
   ok(past, "submenu exists")
-  ok(#past.items <= 13, "12 fights + the full-history entry at most, got " .. #past.items)
+  local entries = 0
+  for _, item in ipairs(past.items) do
+    if not item.divider then entries = entries + 1 end -- the mock records dividers since 0.3.1
+  end
+  ok(entries <= 13, "12 fights + the full-history entry at most, got " .. entries)
   eq(past.items[#past.items].text, WS.L.HISTORY_OPEN)
 end)

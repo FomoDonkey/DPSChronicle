@@ -179,6 +179,17 @@ function API.UnitClass(unit)
   return WS.Secret.read(class)
 end
 
+-- "PRIEST" -> "Sacerdote" (the client's language), or nil.
+function API.ClassName(classFilename)
+  classFilename = WS.Secret.read(classFilename)
+  local names = LOCALIZED_CLASS_NAMES_MALE
+  if type(classFilename) ~= "string" or type(names) ~= "table" then
+    return nil
+  end
+  local name = WS.Secret.read(names[classFilename])
+  return type(name) == "string" and name or nil
+end
+
 -- inInstance, instanceType ("none", "party", "raid", "pvp", "arena"), mapID (instanceID), name, difficultyID
 function API.Instance()
   local name, kind, difficultyID, _, _, _, _, instanceID = call(GetInstanceInfo)
@@ -243,6 +254,66 @@ function API.OpenDeathRecap(recapID)
     return call(OpenDeathRecapUI, recapID) ~= false
   end
   return false
+end
+
+-- Chat (§10.4, §5.11) --------------------------------------------------------------------------------------------------
+-- Only after a click on "Share in chat" (UI/Share.lua). A secret never reaches the game's chat: refused here as well.
+-- SAY and CHANNEL need a hardware event in the open world, so every line is sent in the click itself (no timers).
+function API.SendChat(message, chatType, target)
+  if type(message) ~= "string" or WS.Secret.is(message) or message == "" then
+    return false
+  end
+  local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+  if type(send) ~= "function" then
+    return false
+  end
+  local ok = pcall(send, message, chatType, nil, target)
+  return ok
+end
+
+-- "API security restrictions regarding chat messaging are in effect" (ChatInfo docs, forever branch). Noted with each
+-- report for P12; it does not block sending (SendChatMessage is restricted for macros, not for addons).
+function API.ChatLockdown()
+  if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown then
+    return WS.Secret.read(call(C_ChatInfo.InChatMessagingLockdown)) == true
+  end
+  return false
+end
+
+-- Your groups: the home party, its raid and the dungeon finder's instance group (each has its own chat).
+function API.GroupKinds()
+  local home, inst = LE_PARTY_CATEGORY_HOME or 1, LE_PARTY_CATEGORY_INSTANCE or 2
+  return {
+    home = WS.Secret.read(call(IsInGroup, home)) == true,
+    raid = WS.Secret.read(call(IsInRaid, home)) == true,
+    instance = WS.Secret.read(call(IsInGroup, inst)) == true,
+  }
+end
+
+function API.InGuild()
+  return WS.Secret.read(call(IsInGuild)) == true
+end
+
+-- The chat channels you joined ("1. General"): GetChannelList gives id, name, disabled for each one.
+local function packAll(...)
+  return { n = select("#", ...), ... }
+end
+function API.ChatChannels()
+  local out = {}
+  if type(GetChannelList) ~= "function" then
+    return out
+  end
+  local list = packAll(pcall(GetChannelList))
+  if not list[1] then
+    return out
+  end
+  for i = 2, list.n, 3 do
+    local id, name, disabled = WS.Secret.num(list[i], nil), WS.Secret.read(list[i + 1]), WS.Secret.read(list[i + 2])
+    if id and type(name) == "string" and name ~= "" and disabled ~= true then
+      out[#out + 1] = { id = id, name = name }
+    end
+  end
+  return out
 end
 
 -- CVars ------------------------------------------------------------------------------------------------------------

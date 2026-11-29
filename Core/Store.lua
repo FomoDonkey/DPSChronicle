@@ -30,6 +30,7 @@ local DEFAULTS = {
     reduceMotion = false,
     threatRow = "auto",     -- "auto" (tanks) | "on" | "off"
     refreshHz = 4,          -- 2 .. 10
+    reportLines = 5,        -- 3 .. 10 players in a report to chat ("Share in chat", only on a click)
     companion = false,      -- no meter windows: chronicles, records and threat only
     onboarded = false,
     menuSeen = false,       -- the header's menu button was used once (it glows until then)
@@ -90,7 +91,7 @@ local function keep(record, field, kind)
   end
 end
 
-local RANGES = { textScale = { 0.8, 1.5 }, barHeight = { 14, 32 }, refreshHz = { 2, 10 } }
+local RANGES = { textScale = { 0.8, 1.5 }, barHeight = { 14, 32 }, refreshHz = { 2, 10 }, reportLines = { 3, 10 } }
 local CHOICES = {
   role = { auto = true, DAMAGER = true, HEALER = true, TANK = true },
   theme = { obsidian = true, rock = true, contrast = true },

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.1 (2026-11-29) — share in chat
+**New: "Share in chat".** The meter's menu has a new entry: it sends what the window shows (its metric, its fight or run, "Only me" and first names included) to the chat you pick:
+- party, raid, instance (dungeon finder), guild, say, or any chat channel you joined ("1. General");
+- or **Copy (Discord...)**, which gives you the text to paste anywhere.
+
+The chronicle has a **Share** button too: the fight's damage, or its healing if you healed it.
+
+- The first line always starts with **DPS Chronicle**, then the metric, the fight and its length. The top 5 players follow ("1. Ana 84.3K (1.20K DPS, 45%)"), and your own row if you are lower. Change how many in Settings > More options > "Players when sharing in chat" (3 to 10).
+- **Only when you click.** Nothing is ever posted by itself, and never in combat: until the numbers are settled, the menu says you can share once the fight is over. The demo is never shared.
+- **No hidden values.** A name the game keeps hidden goes as "Player 2 (Priest)".
+- Lines are plain text of at most 255 bytes, so the game never refuses them. If it does anyway, the addon tells you and Copy still gives you the text.
+
 ## 0.3.0 (2026-11-28) — whole dungeon runs, and a full review before release
 **New: "This dungeon" / "This raid".** The session menu now adds up the whole run: bosses and trash. "Bosses only" adds up the bosses of the run. Both show your spell breakdown and the damage to enemies.
 - A run survives a /reload and a run back from the graveyard. A new run starts by itself in another instance or difficulty, after 30 minutes outside, or when you pull again a boss you already killed (the instance was reset).

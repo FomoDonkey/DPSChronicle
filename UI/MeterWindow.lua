@@ -932,6 +932,10 @@ function Meter:WindowMenu(win)
     root:CreateTitle(L.ADDON_NAME)
     root:CreateButton(L.MENU_METRIC, function() Meter:MetricMenu(win) end)
     root:CreateButton(L.MENU_SESSION, function() Meter:SessionMenu(win) end)
+    if WS.Share then
+      -- what this window shows, to the chat you pick (only now, on this click)
+      WS.Share:AddMenu(root, function() return WS.Share:FromWindow(win) end)
+    end
     local themes = root:CreateButton(L.MENU_THEME)
     for _, key in ipairs(Theme.ORDER) do
       themes:CreateRadio(L["CHOICE_theme_" .. key] or key, function(v) return WS.settings.theme == v end, function(v)
